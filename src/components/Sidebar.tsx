@@ -1,0 +1,355 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  Archive,
+  Code2,
+  Compass,
+  Folder,
+  Gift,
+  HelpCircle,
+  Images,
+  LayoutGrid,
+  Library,
+  LogOut,
+  MoreHorizontal,
+  PanelLeft,
+  Pencil,
+  Plus,
+  Puzzle,
+  Search,
+  Settings as SettingsIcon,
+  Share,
+  Sparkles,
+  SquarePen,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { ACCOUNT, BRAND_WORDMARK } from '../config';
+import { useStore } from '../store';
+import { copyText, cx } from '../lib/utils';
+import type { Chat, View } from '../types';
+import { Popover } from './Popover';
+
+const NAV: Array<{ view: View; label: string; icon: typeof Images }> = [
+  { view: 'images', label: 'Images', icon: Images },
+  { view: 'scheduled', label: 'Scheduled', icon: Timer },
+  { view: 'library', label: 'Library', icon: Library },
+  { view: 'plugins', label: 'Plugins', icon: Puzzle },
+  { view: 'apps', label: 'Apps', icon: LayoutGrid },
+  { view: 'codes', label: 'Codes', icon: Code2 },
+  { view: 'explore', label: 'Explore', icon: Compass },
+];
+
+export function Avatar({ size = 28 }: { size?: number }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-avatar font-semibold text-white"
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+      aria-hidden
+    >
+      {ACCOUNT.initials}
+    </span>
+  );
+}
+
+function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
+  const { openChat, renameChat, archiveChat, deleteChat, showToast } = useStore();
+  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(chat.title);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  if (editing) {
+    return (
+      <form
+        className="px-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          renameChat(chat.id, draft);
+          setEditing(false);
+        }}
+      >
+        <input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            renameChat(chat.id, draft);
+            setEditing(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setDraft(chat.title);
+              setEditing(false);
+            }
+          }}
+          aria-label="Rename chat"
+          className="w-full rounded-[10px] border border-brand bg-surface px-3 py-2 text-[16px] outline-none"
+        />
+      </form>
+    );
+  }
+
+  return (
+    <div className={cx('group relative flex items-center rounded-[10px]', active ? 'bg-active' : 'hover:bg-hover')}>
+      <button
+        type="button"
+        onClick={() => openChat(chat.id)}
+        className="min-w-0 flex-1 truncate rounded-[10px] px-3 py-2 text-left text-[16px] leading-6"
+        aria-current={active ? 'page' : undefined}
+      >
+        {chat.title}
+      </button>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={() => setMenu((v) => !v)}
+        aria-label={`Options for ${chat.title}`}
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        className={cx(
+          'mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-active hover:text-ink',
+          active || menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+        )}
+      >
+        <MoreHorizontal size={18} aria-hidden />
+      </button>
+      <Popover open={menu} onClose={() => setMenu(false)} anchorRef={btnRef} placement="bottom-start" label="Chat options">
+        <button
+          role="menuitem"
+          className="menu-item"
+          onClick={() => {
+            setMenu(false);
+            setDraft(chat.title);
+            setEditing(true);
+          }}
+        >
+          <Pencil size={18} aria-hidden /> Rename
+        </button>
+        <button
+          role="menuitem"
+          className="menu-item"
+          onClick={async () => {
+            setMenu(false);
+            await copyText(`https://mentia.example/share/${chat.id}`);
+            showToast('Share link copied (demo link)');
+          }}
+        >
+          <Share size={18} aria-hidden /> Share
+        </button>
+        <button
+          role="menuitem"
+          className="menu-item"
+          onClick={() => {
+            setMenu(false);
+            archiveChat(chat.id);
+          }}
+        >
+          <Archive size={18} aria-hidden /> Archive
+        </button>
+        <button
+          role="menuitem"
+          className="menu-item text-red-600 dark:text-red-400"
+          onClick={() => {
+            setMenu(false);
+            deleteChat(chat.id);
+          }}
+        >
+          <Trash2 size={18} aria-hidden /> Delete
+        </button>
+      </Popover>
+    </div>
+  );
+}
+
+function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const { openSettings, showToast, setDemoOpen } = useStore();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={ref}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account: ${ACCOUNT.name}, ${ACCOUNT.plan} plan`}
+        className={cx('flex w-full items-center gap-3 rounded-[10px] text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
+      >
+        <Avatar size={collapsed ? 32 : 30} />
+        {!collapsed && (
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate text-[16px] font-medium">{ACCOUNT.name}</span>
+            <span className="block text-[14px] text-muted">{ACCOUNT.plan}</span>
+          </span>
+        )}
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchorRef={ref} placement={collapsed ? 'right-start' : 'top-start'} label="Account menu" className="w-[264px]">
+        <div className="px-3 pb-2 pt-1.5 text-[14px] text-muted">{ACCOUNT.email}</div>
+        <div className="mb-1 border-t border-line" />
+        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); openSettings('general'); }}>
+          <SettingsIcon size={18} aria-hidden /> Settings
+        </button>
+        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); showToast('Upgrades are not available in this demo'); }}>
+          <Sparkles size={18} aria-hidden /> Upgrade plan
+        </button>
+        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setDemoOpen(true); }}>
+          <HelpCircle size={18} aria-hidden /> Help
+        </button>
+        <div className="my-1 border-t border-line" />
+        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); showToast('Demo account: logout disabled'); }}>
+          <LogOut size={18} aria-hidden /> Log out
+        </button>
+      </Popover>
+    </>
+  );
+}
+
+interface SidebarProps {
+  /** rendered inside the mobile drawer */
+  inDrawer?: boolean;
+}
+
+export function Sidebar({ inDrawer = false }: SidebarProps) {
+  const { chats, activeChatId, view, newChat, setView, projects, addProject, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, showToast } = useStore();
+  const collapsed = sidebarCollapsed && !inDrawer;
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const recents = useMemo(
+    () =>
+      chats
+        .filter((c) => !c.archived && !c.temporary)
+        .filter((c) => c.title.toLowerCase().includes(query.toLowerCase()))
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [chats, query],
+  );
+
+  const onEmptyChat = view === 'chat' && !activeChatId;
+
+  if (collapsed) {
+    return (
+      <nav aria-label="Sidebar" className="flex h-full w-rail flex-col items-center gap-1 border-r border-line bg-sidebar py-3">
+        <button type="button" className="icon-btn" onClick={() => setSidebarCollapsed(false)} aria-label="Expand sidebar">
+          <PanelLeft size={20} aria-hidden />
+        </button>
+        <button type="button" className={cx('icon-btn', onEmptyChat && 'bg-active text-ink')} onClick={newChat} aria-label="New chat">
+          <SquarePen size={20} aria-hidden />
+        </button>
+        <button type="button" className="icon-btn" onClick={() => { setSidebarCollapsed(false); setSearching(true); }} aria-label="Search chats">
+          <Search size={20} aria-hidden />
+        </button>
+        {NAV.map(({ view: v, label, icon: Icon }) => (
+          <button
+            key={v}
+            type="button"
+            className={cx('icon-btn', view === v && 'bg-active text-ink')}
+            onClick={() => setView(v)}
+            aria-label={label}
+            title={label}
+            aria-current={view === v ? 'page' : undefined}
+          >
+            <Icon size={20} aria-hidden />
+          </button>
+        ))}
+        <div className="mt-auto">
+          <AccountMenu collapsed />
+        </div>
+      </nav>
+    );
+  }
+
+  return (
+    <nav aria-label="Sidebar" className={cx('flex h-full flex-col bg-sidebar', inDrawer ? 'w-[min(300px,86vw)]' : 'w-sidebar border-r border-line')}>
+      {/* header */}
+      <div className="flex items-center justify-between px-4 pb-2 pt-4">
+        <span className="text-[19px] font-semibold tracking-tight">{BRAND_WORDMARK}</span>
+        <div className="flex items-center">
+          <button type="button" className="icon-btn" onClick={() => setSearching((v) => !v)} aria-label="Search chats" aria-expanded={searching}>
+            <Search size={20} aria-hidden />
+          </button>
+          {inDrawer ? (
+            <button type="button" className="icon-btn" onClick={() => setDrawerOpen(false)} aria-label="Close sidebar">
+              <X size={20} aria-hidden />
+            </button>
+          ) : (
+            <button type="button" className="icon-btn" onClick={() => setSidebarCollapsed(true)} aria-label="Collapse sidebar">
+              <PanelLeft size={20} aria-hidden />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {searching && (
+        <div className="px-3 pb-2">
+          <div className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3">
+            <Search size={18} className="text-subtle" aria-hidden />
+            <input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setQuery('');
+                  setSearching(false);
+                }
+              }}
+              placeholder="Search chats"
+              aria-label="Search chats"
+              className="h-10 w-full bg-transparent text-[16px] outline-none placeholder:text-subtle"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        <button type="button" onClick={newChat} className={cx('nav-row', onEmptyChat && 'bg-active')}>
+          <SquarePen size={19} aria-hidden /> New chat
+        </button>
+        {NAV.map(({ view: v, label, icon: Icon }) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => setView(v)}
+            className={cx('nav-row', view === v && 'bg-active')}
+            aria-current={view === v ? 'page' : undefined}
+          >
+            <Icon size={19} aria-hidden /> {label}
+          </button>
+        ))}
+
+        <div className="mt-6 flex items-center justify-between px-3 pb-1">
+          <h3 className="text-[15px] text-muted">Projects</h3>
+          <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
+            <Plus size={15} aria-hidden /> New project
+          </button>
+        </div>
+        {projects.length === 0 ? (
+          <p className="px-3 py-1.5 text-[15px] text-subtle">No projects</p>
+        ) : (
+          projects.map((p) => (
+            <button key={p.id} type="button" className="nav-row" onClick={() => showToast(`${p.name}: projects are a placeholder in this demo`)}>
+              <Folder size={19} aria-hidden /> <span className="truncate">{p.name}</span>
+            </button>
+          ))
+        )}
+
+        <h3 className="mt-6 px-3 pb-1 text-[15px] text-muted">Recents</h3>
+        {recents.length === 0 ? (
+          <p className="px-3 py-1.5 text-[15px] text-subtle">{query ? 'No matching chats' : 'No chats yet'}</p>
+        ) : (
+          recents.map((c) => <RecentRow key={c.id} chat={c} active={c.id === activeChatId && view === 'chat'} />)
+        )}
+      </div>
+
+      {/* footer */}
+      <div className="border-t border-line px-3 pb-4 pt-3">
+        <AccountMenu collapsed={false} />
+        <button type="button" onClick={() => showToast('Offer claimed: 1 month of Pro unlocked (demo)')} className="pill-btn mt-2 w-full justify-center font-normal">
+          <Gift size={17} aria-hidden /> Claim offer
+        </button>
+      </div>
+    </nav>
+  );
+}
