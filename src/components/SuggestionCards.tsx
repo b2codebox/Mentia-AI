@@ -1,5 +1,5 @@
-import { Globe, Image as ImageIcon, ListChecks, NotebookPen, PenLine, Table2 } from 'lucide-react';
-import { SUGGESTIONS } from '../data/suggestions';
+import { Globe, ListChecks, NotebookPen, PenLine, Table2 } from 'lucide-react';
+import { SUGGESTIONS, type Suggestion } from '../data/suggestions';
 import { cx } from '../lib/utils';
 import type { Mode } from '../types';
 
@@ -8,12 +8,12 @@ const GRADIENTS = ['bg-card-1', 'bg-card-2', 'bg-card-3'];
 const MOBILE_H = ['min-h-[86px]', 'min-h-[64px]', 'min-h-[86px]'];
 
 const PLAIN_ICONS = {
-  chat: [ImageIcon, PenLine, Globe],
+  chat: [PenLine, Globe],
   work: [NotebookPen, ListChecks, Table2],
 } as const;
 
 /** Mentia AI: pastel gradient cards. Chat and Work: plain, colourless rows. */
-export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: string) => void }) {
+export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (s: Suggestion) => void }) {
   if (mode !== 'mentia') {
     const icons = PLAIN_ICONS[mode];
     return (
@@ -21,13 +21,13 @@ export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: s
         {SUGGESTIONS[mode].map((s, i) => {
           const Icon = icons[i];
           return (
-            <li key={s}>
+            <li key={s.label}>
               <button
                 type="button"
                 onClick={() => onPick(s)}
                 className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-[17px] text-muted transition-colors hover:bg-hover hover:text-ink"
               >
-                <Icon size={20} aria-hidden /> {s}
+                <Icon size={20} aria-hidden /> {s.label}
               </button>
             </li>
           );
@@ -38,7 +38,7 @@ export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: s
   return (
     <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-3" aria-label="Suggestions">
       {SUGGESTIONS[mode].map((s, i) => (
-        <li key={s}>
+        <li key={s.label}>
           <button
             type="button"
             onClick={() => onPick(s)}
@@ -48,7 +48,7 @@ export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: s
               MOBILE_H[i],
             )}
           >
-            <span className="max-w-[22ch] text-balance">{s}</span>
+            <span className="max-w-[22ch] text-balance">{s.label}</span>
           </button>
         </li>
       ))}

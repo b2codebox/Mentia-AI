@@ -570,6 +570,32 @@ interface GenericEntry {
 
 const CHAT_BANK: GenericEntry[] = [
   {
+    // Reached from the "Write or edit" card, which asks what to write first.
+    keywords: ['draft', 'rewrite', 'proofread', 'caption', 'thank', 'note', 'tone', 'shorten', 'wording', 'edit'],
+    variants: [
+      `Here's a draft you can shape into your own words:
+
+Hi Mrs Patel — thank you for helping me with the revision plan last week. I used the checklist you suggested and it made the mock much less daunting. I just wanted you to know it helped.
+
+**A few choices I made:**
+- Opened with the specific thing you are thanking them for, not a general "thanks"
+- Kept it to three sentences, so it reads as genuine rather than formal
+- Left out an apology or an explanation, which tends to weaken a thank-you
+
+Would you like it warmer, shorter, or more formal?`,
+      `Happy to tighten it. Here's the same idea in fewer words:
+
+Thanks for the extension on the essay — I know it was short notice, and it gave me time to finish it properly. I've submitted it this morning.
+
+**What I changed:**
+- Cut the two sentences explaining why you were late
+- Kept the acknowledgment that it was short notice, which is the honest part
+- Ended on what you did next, so it closes cleanly
+
+Tell me who it's for and I can match the tone — a teacher, a manager and a friend all read differently.`,
+    ],
+  },
+  {
     keywords: ['code', 'python', 'function', 'javascript', 'program', 'script', 'average'],
     variants: [
       `Here's a small, readable Python function that averages a list of grades:
@@ -703,10 +729,12 @@ Should I add level descriptors for each score?`,
   },
 ];
 
-export function genericReply(mode: Mode, text: string, avoidVariant?: number): CannedReply {
+export function genericReply(mode: Mode, text: string, seenCount = 0): CannedReply {
   const bank = mode === 'work' ? WORK_BANK : CHAT_BANK;
   const t = text.toLowerCase();
   const entry = bank.find((e) => e.keywords.some((k) => t.includes(k))) ?? bank[bank.length - 1];
-  const variant = avoidVariant === undefined ? 0 : (avoidVariant + 1) % entry.variants.length;
+  // Rotate by how many replies this conversation has already had, so the first
+  // answer is the first variant instead of always opening on the second.
+  const variant = seenCount % entry.variants.length;
   return { content: entry.variants[variant], variant };
 }

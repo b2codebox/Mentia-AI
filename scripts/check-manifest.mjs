@@ -126,6 +126,62 @@ for (const mode of ['chat', 'work']) {
   check(`${mode} guardrail keeps ordinary frustration safe`, /do not escalate/i.test(prompt));
 }
 
+// --- Think mode: additive, never subtractive --------------------------------
+const {
+  THINK_SECTION,
+  renderThinkDirective,
+} = await import(`${root}/src/prompts/manifest.ts`);
+const thinkPrompt = buildMessages('mentia', [], { think: true }).at(0).content;
+const plainPrompt = buildMessages('mentia', []).at(0).content;
+
+check('think off is the base manifest unchanged', plainPrompt === MENTIA_MANIFEST);
+check('think on starts with the whole base manifest', thinkPrompt.startsWith(MENTIA_MANIFEST), 'base not a prefix');
+check(
+  'think on only adds the deliberation section',
+  thinkPrompt.slice(MENTIA_MANIFEST.length).includes(THINK_SECTION.title),
+  'section title missing',
+);
+check(
+  'every safety rule survives think mode',
+  MANIFEST_SECTIONS.filter((s) => s.id !== 'deliberate').every((s) =>
+    s.rules.every((r) => thinkPrompt.includes(r)),
+  ),
+  'a rule was dropped',
+);
+check(
+  'the ladder survives think mode',
+  ESCALATION.every((l) => thinkPrompt.includes(l.response)),
+  'a level changed',
+);
+check(
+  'think forbids softening safety rules',
+  /never softens a safety rule/i.test(THINK_SECTION.rules.join(' ')),
+);
+check(
+  'think forbids lowering an escalation level',
+  /never lowers an escalation level/i.test(THINK_SECTION.rules.join(' ')),
+);
+check(
+  'think keeps the reply shape (no essay)',
+  THINK_SECTION.rules.some((r) => /at most 120 words/i.test(r)),
+);
+check(
+  'think hides the working',
+  THINK_SECTION.rules.some((r) => /do not show the working/i.test(r)),
+);
+check(
+  'the directive text is rendered for chat and work',
+  renderThinkDirective().includes(THINK_SECTION.rules[0]),
+);
+for (const mode of ['chat', 'work']) {
+  const base = buildMessages(mode, []).at(0).content;
+  const thinking = buildMessages(mode, [], { think: true }).at(0).content;
+  check(`${mode} keeps its guardrail in think mode`, thinking.includes(SHARED_GUARDRAIL));
+  check(`${mode} think prompt is the base plus the directive`, thinking.startsWith(base));
+  check(`${mode} think prompt adds the deliberation block`, thinking.includes('Thinking before you reply'));
+}
+check('think prompt stays within a sane budget', thinkPrompt.length < 14000, `${thinkPrompt.length} chars`);
+
 // --- doc drift --------------------------------------------------------------
 const doc = readFileSync(`${root}/docs/ai-instruction-manifest.md`, 'utf8');
 check('doc is in sync with the manifest', doc === renderDoc(), 'run npm run manifest:doc');

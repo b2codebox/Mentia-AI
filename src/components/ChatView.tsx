@@ -6,10 +6,15 @@ import { Greeting } from './Greeting';
 import { MessageList } from './MessageList';
 import { MoodChart } from './MoodChart';
 import { SuggestionCards } from './SuggestionCards';
+import type { Suggestion } from '../data/suggestions';
 
 export function ChatView() {
-  const { activeChat, mode, send, setView, temporary, settings } = useStore();
+  const { activeChat, mode, send, askFirst, setView, temporary, settings } = useStore();
   const live = aiReady(settings.ai);
+
+  // A card is either the person's own first message or an invitation that opens
+  // a chat where the assistant asks what they want.
+  const pick = (s: Suggestion) => (s.kind === 'ask' && s.ask ? askFirst(s.title ?? s.label, s.ask) : send(s.label));
 
   if (activeChat && activeChat.messages.length > 0) {
     return (
@@ -33,13 +38,13 @@ export function ChatView() {
     <div className="scroll-thin h-full overflow-y-auto">
       <div className="mx-auto flex min-h-full w-full max-w-[704px] flex-col px-4 pb-6 pt-8 md:justify-center md:px-0 md:pb-[9vh] md:pt-0">
         {temporary && (
-          <p className="mb-4 text-center text-[15px] text-muted">Temporary chat · this conversation won’t appear in Recents</p>
+          <p className="mb-4 text-center text-[15px] text-muted">Temporary chat · this conversation won’t appear in Recent chats</p>
         )}
         <Greeting mode={mode} />
         {mode === 'mentia' ? (
           <>
             <div className="mt-7 md:mt-8">
-              <SuggestionCards mode={mode} onPick={(t) => send(t)} />
+              <SuggestionCards mode={mode} onPick={pick} />
             </div>
             <div className="mt-5 md:mt-7">
               <Composer autoFocus={false} />
@@ -51,7 +56,7 @@ export function ChatView() {
               <Composer autoFocus={false} />
             </div>
             <div className="mt-4 md:px-2">
-              <SuggestionCards mode={mode} onPick={(t) => send(t)} />
+              <SuggestionCards mode={mode} onPick={pick} />
             </div>
           </>
         )}

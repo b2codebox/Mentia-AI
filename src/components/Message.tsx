@@ -60,8 +60,10 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
   const handoff = offMode ? handoffFor(offMode.family) : undefined;
   const crisisHere = !!offMode?.crisis;
   // Messages copied in from Chat/Work are history, not something to react to:
-  // no regenerate, no feedback, no second offer.
+  // no regenerate, no feedback, no second offer. An invitation question is the
+  // same: it opens the chat rather than answering anything.
   const carried = !!message.carriedFrom;
+  const quiet = carried || !!message.invitation;
 
   const copy = async () => {
     if (await copyText(message.content)) {
@@ -176,7 +178,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
         </p>
       )}
 
-      {carried && (
+      {quiet && (
         <div className="mt-2 flex items-center gap-0.5" aria-label="Message actions">
           <ActionButton label="Copy reply" onClick={copy}>
             {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
@@ -184,7 +186,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
         </div>
       )}
 
-      {!streaming && !carried && (
+      {!streaming && !quiet && (
         <div className="mt-2 flex flex-wrap items-center gap-0.5" aria-label="Message actions">
           {followUp && (
             <button

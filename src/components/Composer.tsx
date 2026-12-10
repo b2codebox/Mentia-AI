@@ -176,6 +176,11 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             onClick={() => setThink(!think)}
             aria-pressed={think}
             aria-label={think ? 'Think mode on' : 'Think mode off'}
+            title={
+              think
+                ? 'On: replies take a moment. With a live model this adds planning instructions to the prompt.'
+                : 'Off: reply immediately. Turn on to add a moment of deliberation.'
+            }
             className={cx(
               'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[16px] transition-colors md:px-3',
               think ? 'bg-brand/10 text-brand-ink' : 'text-muted hover:bg-hover hover:text-ink',

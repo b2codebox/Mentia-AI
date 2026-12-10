@@ -11,7 +11,8 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 ## Live model wiring (added later)
 
-- `src/lib/qwen.ts` is the only place that talks HTTP: OpenAI-compatible `/chat/completions` with SSE, `AbortController`, 20 s stall guard.
+- `src/lib/qwen.ts` is the only place that talks HTTP: OpenAI-compatible `/chat/completions` with SSE, `AbortController`, 20 s stall guard (45 s when a reasoning parameter is sent).
+- Think mode appends `THINK_SECTION` from the manifest; it never rewrites or replaces the base prompt. `buildRequestBody()` is pure so the wire format is tested. `reasoning_effort` is opt-in (`settings.ai.reasoning`) and stays off by default: `REASONING_HOSTS` records only what has been verified, and it is currently empty because that could not be checked from this workspace. Do not add a host without evidence — an unknown field is a 400 on strict gateways.
 - `settings.ai` (`src/types.ts`) holds `{enabled, baseUrl, model, apiKey}`; it persists in localStorage like everything else. There is intentionally no proxy — this is a prototype, not a shipped product. Do not add a real key to the repo.
 - `generate()` in `src/store.tsx` has two paths: canned (default, streamed with `setInterval`) and live. Any live failure falls back to the canned reply so demos never dead-end.
 - Emotion chip, `widget` (breathing/check-in) and the safety note always come from the keyword classifier in `src/data/responses.ts`, never from the model.
@@ -31,6 +32,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - Crisis family is weighted 100, ignores negation, attaches `widget: 'crisis'` (`CrisisCard`), and must never get a breathing exercise. `npm run test:lexicon` asserts this.
 - Navigation is intentionally three views: `chat`, `checkin`, `scheduled`. There are no placeholder pages; do not add a mock page with a "placeholder in this demo" toast. `test:schedule` fails if the removed labels or `PlaceholderPage` come back.
 - Check-in scheduling lives in `src/lib/schedule.ts` as pure functions (all take `now`), and the settings store only the wall-clock time the person chose. Never persist a "next run" timestamp; compute it.
+- Email reminders are an opt-in recorded on the device: `settings.reminders` holds the address, the switches and `agreedAt`. There is no mail server, so the card must keep saying that delivery comes with hosted accounts — do not let it imply mail is being sent. Logic lives in `src/lib/notify.ts` (`npm run test:notify`). Withdrawing clears the address; never keep it behind an off switch.
 - Weekly check-ups store one note per week in `reviews[weekKey()]` (localStorage). An empty note deletes the entry, so "reviewed this week" stays honest. It is not a conversation: it never goes to the model.
 - The detected feeling is internal data, never a visible label. `Message.tsx` renders no chip, no confidence and no intensity; the emotion only decides which follow-up is offered and which reply pool rotates. Do not reintroduce a "Detected emotion" chip — `test:ui` fails if the string or the chip component comes back.
 - Depression is labelled **Low mood** on purpose: the chip must not read as a diagnosis.

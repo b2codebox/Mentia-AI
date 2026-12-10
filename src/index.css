@@ -20,6 +20,7 @@
     --chart-cyan: 34 179 211;
     --chart-pink: 194 71 159;
     --chart-green: 33 157 99;
+    --danger: 190 58 58;
     color-scheme: light;
   }
 
@@ -39,6 +40,7 @@
     --chart-cyan: 22 162 194;
     --chart-pink: 187 61 147;
     --chart-green: 34 160 102;
+    --danger: 236 120 120;
     color-scheme: dark;
   }
 
@@ -190,6 +192,34 @@
   to {
     --glow-angle: 560deg;
   }
+}
+
+/* Mentia icon colours. Thin strokes need more saturation than a pastel fill,
+   so light mode uses deeper stops; dark mode keeps the original pastels. */
+.mentia-stop-1 {
+  stop-color: #e79fd4;
+}
+.mentia-stop-2 {
+  stop-color: #8fd9ae;
+}
+.mentia-stop-3 {
+  stop-color: #74cfe2;
+}
+.mentia-stop-4 {
+  stop-color: #b39cee;
+}
+
+.dark .mentia-stop-1 {
+  stop-color: #fcb5eb;
+}
+.dark .mentia-stop-2 {
+  stop-color: #b7f2ce;
+}
+.dark .mentia-stop-3 {
+  stop-color: #bbf1f8;
+}
+.dark .mentia-stop-4 {
+  stop-color: #e5cefb;
 }
 
 @media (prefers-reduced-motion: reduce) {

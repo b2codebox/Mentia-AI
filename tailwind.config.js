@@ -34,6 +34,8 @@ export default {
           cream: '#FBF8F3', // page backdrop corner sample
         },
         avatar: '#E476B9',
+        // Form validation only: errors must not borrow a chart hue.
+        danger: v('danger'),
         // Chart series: hues from the image, deepened until scripts/validate_palette passed
         chart: {
           cyan: v('chart-cyan'),

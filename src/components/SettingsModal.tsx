@@ -224,6 +224,43 @@ function AIPanel() {
           </p>
         </div>
 
+        <div className="border-t border-line pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[15px] font-medium">Send a reasoning parameter with Think</p>
+              <p className="mt-1 text-[14px] leading-5 text-muted">
+                Think always adds planning instructions to the prompt, which works with every endpoint. This extra
+                setting also sends <span className="font-mono text-[13px]">reasoning_effort</span> and raises the token
+                budget — only enable it if your provider accepts that field, or a strict gateway may reject the
+                request.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={ai.reasoning}
+              aria-label="Send reasoning parameter when Think is on"
+              onClick={() => setAi({ reasoning: !ai.reasoning })}
+              className={cx(
+                'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
+                ai.reasoning ? 'border-transparent bg-ink' : 'border-line bg-hover',
+              )}
+            >
+              <span
+                aria-hidden
+                className={cx('inline-block h-4.5 w-4.5 rounded-full bg-surface shadow-sm transition-transform', ai.reasoning ? 'translate-x-[22px]' : 'translate-x-[3px]')}
+                style={{ height: 18, width: 18 }}
+              />
+            </button>
+          </div>
+          {ai.reasoning && (
+            <p className="mt-2 text-[13px] text-muted">
+              With Think on, the request adds <span className="font-mono">reasoning_effort: low</span>, allows 800
+              tokens instead of 400, and waits up to 45 seconds instead of 20.
+            </p>
+          )}
+        </div>
+
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="pill-btn" onClick={runTest} disabled={!aiReady(ai) || test.state === 'running'}>
             {test.state === 'running' ? 'Testing…' : 'Test connection'}
@@ -270,7 +307,7 @@ function DataPanel() {
     {
       name: 'Temporary',
       on: temporary,
-      body: 'Not stored at all: no history, not in Recents, gone when the tab closes.',
+      body: 'Not stored at all: no history, not in Recent chats, gone when the tab closes.',
       note: live ? 'Your messages still go to the model you configured.' : 'Nothing leaves this device.',
     },
     {

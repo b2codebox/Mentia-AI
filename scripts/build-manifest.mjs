@@ -17,6 +17,7 @@ const {
   ESCALATION,
   MENTIA_MANIFEST,
   SHARED_GUARDRAIL,
+  renderThinkDirective,
 } = await import(`${root}/src/prompts/manifest.ts`);
 
 const out = `${root}/docs/ai-instruction-manifest.md`;
@@ -73,6 +74,24 @@ Chat and Work are task modes, but the person can still disclose something seriou
 so both receive this appended to their own short prompt:
 
 > ${SHARED_GUARDRAIL}
+
+## Think mode (optional)
+
+The composer's **Think** toggle changes the request in exactly one way: it appends the section
+below to the end of the system prompt. The base manifest is still sent first and in full, so no
+safety rule and no ladder level can change between the two states — only how much the model
+deliberates before writing. In demo mode the toggle does nothing but add a pause.
+
+Chat and Work receive the same block after their short prompt and guardrail. The exact text
+appended:
+
+\`\`\`text
+${renderThinkDirective()}
+\`\`\`
+
+Sending a \`reasoning_effort\` field, raising the token budget and extending the stall guard are a
+separate opt-in in **Settings → AI backend**, because a strict OpenAI-compatible gateway rejects
+unknown fields.
 
 ## Changelog
 

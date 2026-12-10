@@ -160,6 +160,35 @@ check('the Mentia tab uses the shared glow', /<MentiaGlow/.test(tabsSrc) && /fro
 check('the handoff pill uses the shared glow', /<MentiaGlow/.test(messageSrc) && /from '\.\/MentiaGlow'/.test(messageSrc));
 check('the tab no longer hand-rolls its own ring', !/bg-mentia-ring/.test(tabsSrc));
 check('the pill no longer hand-rolls its own ring', !/bg-mentia-ring/.test(messageSrc));
+const sidebarSrc = read('src/components/Sidebar.tsx');
+const mentiaIconSrc = read('src/components/MentiaIcon.tsx');
+const appSrc = read('src/App.tsx');
+
+check('the Check-in row is painted in the Mentia gradient', /<MentiaIcon icon=\{Icon\}/.test(sidebarSrc));
+check('the collapsed rail paints it too', /<MentiaIcon icon=\{Icon\} size=\{20\}/.test(sidebarSrc));
+check('Scheduled uses the half-tinted calendar', /<ScheduledIcon/.test(sidebarSrc));
+check(
+  'the gradient is defined once and mounted',
+  /export function MentiaIconDefs/.test(mentiaIconSrc) && /<MentiaIconDefs \/>/.test(appSrc),
+);
+check(
+  'only the check is tinted on the calendar',
+  /<path d="m9 16 2 2 4-4" stroke=\{MENTIA_STROKE\}/.test(mentiaIconSrc) &&
+    /stroke="currentColor"/.test(mentiaIconSrc),
+  'the calendar frame must stay in ink',
+);
+check(
+  'both icon themes are defined in CSS',
+  /\.mentia-stop-1\s*\{\s*stop-color/.test(cssSrc) && /\.dark \.mentia-stop-1/.test(cssSrc),
+);
+check(
+  'the check-in marker is not a flat gradient dot',
+  !/(^|[\s"'])bg-mentia-ring([\s"']|$)/m.test(sidebarSrc),
+  'a conic gradient squeezed into 8px reads as one colour',
+);
+check('the check-in marker keeps its meaning for screen readers', /role="img" aria-label="Check-in due"/.test(sidebarSrc));
+check('the chat list is labelled "Recent chats"', /Recent chats<\/h3>/.test(sidebarSrc));
+check('no user-facing copy still says "Recents"', !/>Recents</.test(sidebarSrc) && !/in Recents/.test(read('src/components/ChatView.tsx')));
 const glowLayers = glowSrc.split('\n').filter((line) => /className=/.test(line) && /mentia-glow/.test(line));
 check('glow has a halo and a ring layer', glowLayers.length === 2, String(glowLayers.length));
 check('glow decoration is hidden from screen readers', (glowSrc.match(/aria-hidden/g) || []).length >= 1);
@@ -173,6 +202,56 @@ check('reduced motion stops the glow', /prefers-reduced-motion/.test(cssSrc));
 
 // The pill stays a real, focusable button (the glow is decoration only).
 check('handoff pill is still a button', /<button[\s\S]{0,1500}<MentiaGlow/.test(messageSrc));
+
+// --- invitation cards: "Write or edit" asks before it answers --------------
+const { SUGGESTIONS } = await import(`${root}/src/data/suggestions.ts`);
+const chatViewSrc = read('src/components/ChatView.tsx');
+const writeCard = SUGGESTIONS.chat.find((s) => s.label === 'Write or edit');
+
+check('the Write or edit card still exists', !!writeCard);
+check('it is an invitation, not a pseudo-user message', writeCard?.kind === 'ask', String(writeCard?.kind));
+check(
+  'it carries a real question for the assistant to ask',
+  !!writeCard?.ask && /\?/.test(writeCard.ask) && writeCard.ask.length > 40,
+  writeCard?.ask ?? 'missing',
+);
+check('it does not put a request in the person\u2019s mouth', !/write or edit/i.test(writeCard?.ask ?? ''), 'label leaked into the question');
+check('it gets a discreet chat title', !!writeCard?.title && writeCard.title.length < 40);
+check(
+  'the chat view routes invitations to askFirst instead of send',
+  /onPick=\{pick\}/.test(chatViewSrc) && /s\.kind === 'ask'[\s\S]{0,80}askFirst\(/.test(chatViewSrc),
+);
+check(
+  'every other card still sends its label',
+  SUGGESTIONS.mentia.every((s) => s.kind === 'send') && SUGGESTIONS.work.every((s) => s.kind === 'send'),
+);
+check('every invitation card has a question', SUGGESTIONS.chat.filter((s) => s.kind === 'ask').every((s) => !!s.ask));
+check('card labels are unique per mode', Object.values(SUGGESTIONS).every((list) => new Set(list.map((s) => s.label)).size === list.length));
+check(
+  'the chat bank answers a writing request',
+  /keywords: \['draft', 'rewrite'/.test(read('src/data/responses.ts')),
+);
+check(
+  'the first reply in a chat is the first variant',
+  /const variant = seenCount % entry\.variants\.length/.test(read('src/data/responses.ts')),
+);
+check(
+  'no canned reply ships an unsupported blockquote',
+  !/^\s*> /m.test(read('src/data/responses.ts')),
+  'the markdown renderer has no blockquote rule, so ">" would print as text',
+);
+check(
+  'the opening question does not count as a reply in rotation',
+  /!m\.carriedFrom && !m\.invitation/.test(read('src/store.tsx')),
+);
+check(
+  'the opening question is marked at creation',
+  /invitation: true/.test(read('src/store.tsx')),
+);
+check(
+  'the opening question offers copy only, not regenerate',
+  /const quiet = carried \|\| !!message\.invitation/.test(read('src/components/Message.tsx')),
+);
 check('handoff pill has a visible focus ring', /focus-visible:outline/.test(messageSrc));
 check('glow colour stops at the ring (no fill over the text)', /bg-surface/.test(glowSrc));
 
