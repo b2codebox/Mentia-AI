@@ -13,6 +13,7 @@
     "test:seeds": "node scripts/check-seeds.mjs",
     "test:lexicon": "node scripts/check-lexicon.mjs",
     "test:ui": "node scripts/check-ui.mjs",
+    "test:schedule": "node scripts/check-schedule.mjs",
     "manifest:doc": "node scripts/build-manifest.mjs",
     "test:manifest": "node scripts/check-manifest.mjs"
   },

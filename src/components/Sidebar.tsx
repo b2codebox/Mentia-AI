@@ -1,43 +1,34 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  Code2,
-  Compass,
+  CalendarCheck,
   Folder,
-  Gift,
   HelpCircle,
-  Images,
-  LayoutGrid,
-  Library,
   LogOut,
   MoreHorizontal,
   PanelLeft,
   Pencil,
   Plus,
-  Puzzle,
   Search,
   Settings as SettingsIcon,
   Share,
   Sparkles,
   SquarePen,
-  Timer,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
 import { ACCOUNT, BRAND_WORDMARK } from '../config';
 import { useStore } from '../store';
 import { copyText, cx } from '../lib/utils';
+import { dailyIsDue } from '../lib/schedule';
 import type { Chat, View } from '../types';
 import { Popover } from './Popover';
 
-const NAV: Array<{ view: View; label: string; icon: typeof Images }> = [
-  { view: 'images', label: 'Images', icon: Images },
-  { view: 'scheduled', label: 'Scheduled', icon: Timer },
-  { view: 'library', label: 'Library', icon: Library },
-  { view: 'plugins', label: 'Plugins', icon: Puzzle },
-  { view: 'apps', label: 'Apps', icon: LayoutGrid },
-  { view: 'codes', label: 'Codes', icon: Code2 },
-  { view: 'explore', label: 'Explore', icon: Compass },
+/** The whole product surface: conversations, the check-in, and its schedule. */
+const NAV: Array<{ view: View; label: string; icon: typeof Target }> = [
+  { view: 'checkin', label: 'Check-in', icon: Target },
+  { view: 'scheduled', label: 'Scheduled', icon: CalendarCheck },
 ];
 
 export function Avatar({ size = 28 }: { size?: number }) {
@@ -212,7 +203,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ inDrawer = false }: SidebarProps) {
-  const { chats, activeChatId, view, newChat, setView, projects, addProject, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, showToast } = useStore();
+  const { chats, activeChatId, view, newChat, setView, projects, addProject, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, showToast, moods, settings } = useStore();
+  const checkinDue = dailyIsDue(settings.schedule, moods);
   const collapsed = sidebarCollapsed && !inDrawer;
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -244,13 +236,16 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
           <button
             key={v}
             type="button"
-            className={cx('icon-btn', view === v && 'bg-active text-ink')}
+            className={cx('icon-btn relative', view === v && 'bg-active text-ink')}
             onClick={() => setView(v)}
             aria-label={label}
             title={label}
             aria-current={view === v ? 'page' : undefined}
           >
             <Icon size={20} aria-hidden />
+            {v === 'checkin' && checkinDue && (
+              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-mentia-ring" aria-hidden />
+            )}
           </button>
         ))}
         <div className="mt-auto">
@@ -316,6 +311,9 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
             aria-current={view === v ? 'page' : undefined}
           >
             <Icon size={19} aria-hidden /> {label}
+            {v === 'checkin' && checkinDue && (
+              <span className="ml-auto h-2 w-2 rounded-full bg-mentia-ring" aria-label="check-in due" />
+            )}
           </button>
         ))}
 
@@ -346,9 +344,6 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
       {/* footer */}
       <div className="border-t border-line px-3 pb-4 pt-3">
         <AccountMenu collapsed={false} />
-        <button type="button" onClick={() => showToast('Offer claimed: 1 month of Pro unlocked (demo)')} className="pill-btn mt-2 w-full justify-center font-normal">
-          <Gift size={17} aria-hidden /> Claim offer
-        </button>
       </div>
     </nav>
   );

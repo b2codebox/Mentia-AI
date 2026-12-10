@@ -36,7 +36,7 @@ Version **${MANIFEST_VERSION}**. Generated from [src/prompts/manifest.ts](../src
 \`npm run manifest:doc\` and checked by \`npm run test:manifest\`.
 
 This is the text the live model receives as its system prompt on every Mentia AI reply.
-It exists because the deterministic layer (emotion chip, support card, follow-up pills) only
+It exists because the deterministic layer (mood detection, support card, follow-up pills) only
 covers what the UI can see; everything the model actually says is governed here. Two failure
 modes it is written against:
 

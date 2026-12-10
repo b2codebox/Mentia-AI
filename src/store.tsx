@@ -5,6 +5,7 @@ import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, type Histo
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
+import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
 import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
@@ -26,6 +27,8 @@ interface Store {
   view: View;
   settings: Settings;
   moods: MoodEntry[];
+  /** Weekly check-up notes, one per ISO week, keyed by weekKey(). */
+  reviews: Record<string, string>;
   projects: Project[];
   temporary: boolean;
   think: boolean;
@@ -56,6 +59,10 @@ interface Store {
   deleteEverything: () => void;
   addProject: () => void;
   checkIn: (level: number) => void;
+  /** Patch one half of the check-in schedule without replacing the other. */
+  setSchedule: (patch: { daily?: Partial<Settings['schedule']['daily']>; weekly?: Partial<Settings['schedule']['weekly']> }) => void;
+  /** Save this week's reflection. An empty note clears it, so the week is "not done". */
+  saveReview: (text: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
   setTemporary: (on: boolean) => void;
   setThink: (on: boolean) => void;
@@ -88,6 +95,7 @@ const DEFAULT_SETTINGS: Settings = {
   customInstructions: '',
   aboutYou: '',
   ai: DEFAULT_AI,
+  schedule: DEFAULT_SCHEDULE,
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -120,9 +128,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const seeded = envAIConfig();
     const remembered = load<string>('aiKey', '');
     const ai = { ...DEFAULT_AI, ...(saved.ai ?? {}), ...seeded };
+    // `schedule` arrived later than the first saved settings blobs: merge each
+    // half so an older device gets defaults instead of undefined.
+    const schedule = {
+      daily: { ...DEFAULT_SCHEDULE.daily, ...(saved.schedule?.daily ?? {}) },
+      weekly: { ...DEFAULT_SCHEDULE.weekly, ...(saved.schedule?.weekly ?? {}) },
+    };
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
+      schedule,
       ai: {
         ...ai,
         apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
@@ -131,6 +146,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   });
   const [moods, setMoods] = useState<MoodEntry[]>(() => load('moods', []));
+  const [reviews, setReviews] = useState<Record<string, string>>(() => load('reviews', {}));
   const [projects, setProjects] = useState<Project[]>(() => load('projects', []));
   const [temporary, setTemporaryState] = useState(false);
   const [think, setThink] = useState(false);
@@ -171,6 +187,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [settings]);
   useEffect(() => save('moods', moods), [moods]);
+  useEffect(() => save('reviews', reviews), [reviews]);
   useEffect(() => save('projects', projects), [projects]);
   useEffect(() => save('mode', mode), [mode]);
   useEffect(() => save('model', model), [model]);
@@ -573,6 +590,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setMoods((ms) => [...ms.filter((m) => m.date !== date), { date, level }]);
   };
 
+  const setSchedule = (patch: { daily?: Partial<Settings['schedule']['daily']>; weekly?: Partial<Settings['schedule']['weekly']> }) =>
+    setSettings((s) => ({
+      ...s,
+      schedule: {
+        daily: { ...s.schedule.daily, ...(patch.daily ?? {}) },
+        weekly: { ...s.schedule.weekly, ...(patch.weekly ?? {}) },
+      },
+    }));
+
+  const saveReview = (text: string) => {
+    const key = weekKey();
+    const trimmed = text.trim();
+    setReviews((rs) => {
+      const next = { ...rs };
+      if (trimmed) next[key] = trimmed;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const updateSettings = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }));
 
   const setTemporary = (on: boolean) => {
@@ -599,6 +636,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     view,
     settings,
     moods,
+    reviews,
     projects,
     temporary,
     think,
@@ -628,6 +666,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     deleteEverything,
     addProject,
     checkIn,
+    setSchedule,
+    saveReview,
     updateSettings,
     setTemporary,
     setThink,

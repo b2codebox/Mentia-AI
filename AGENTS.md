@@ -29,10 +29,15 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 - All detection lives in `src/lib/lexicon.ts` (tokenise → stem → family match + phrases + clause-aware negation). `src/data/responses.ts` only maps family → reply bank. Do not add `text.includes()` keyword checks back.
 - Crisis family is weighted 100, ignores negation, attaches `widget: 'crisis'` (`CrisisCard`), and must never get a breathing exercise. `npm run test:lexicon` asserts this.
+- Navigation is intentionally three views: `chat`, `checkin`, `scheduled`. There are no placeholder pages; do not add a mock page with a "placeholder in this demo" toast. `test:schedule` fails if the removed labels or `PlaceholderPage` come back.
+- Check-in scheduling lives in `src/lib/schedule.ts` as pure functions (all take `now`), and the settings store only the wall-clock time the person chose. Never persist a "next run" timestamp; compute it.
+- Weekly check-ups store one note per week in `reviews[weekKey()]` (localStorage). An empty note deletes the entry, so "reviewed this week" stays honest. It is not a conversation: it never goes to the model.
+- The detected feeling is internal data, never a visible label. `Message.tsx` renders no chip, no confidence and no intensity; the emotion only decides which follow-up is offered and which reply pool rotates. Do not reintroduce a "Detected emotion" chip — `test:ui` fails if the string or the chip component comes back.
 - Depression is labelled **Low mood** on purpose: the chip must not read as a diagnosis.
 - Import `../lib/lexicon.ts` with the extension so plain-Node test scripts can load it.
 - Mentia's pastel ring comes from `src/components/MentiaGlow.tsx` + `.mentia-glow` in `src/index.css` (animated `--glow-angle`). Use that component for anything that should read as Mentia AI; don't hand-roll another `bg-mentia-ring` ring.
 
+- Follow-up pills are smart replies: first person, topic-aware (`topicFor` in `src/lib/topics.ts`), and depth-aware (`followUpFor(emotion, { text, depth })`). The topic goes at the end of the sentence so every noun phrase fits; the prompt keeps its feeling word and falls back to the plain phrasing if `detectCategory` disagrees. Never write a second-person pill like "Feeling stressed?" — that is the detection tell, and `test:lexicon` fails on it.
 - Chat/Work get a handoff pill (`HANDOFFS` in the same file) that opens Mentia AI with an editable opener via `handoffToMentia()`. It never auto-sends. Crisis renders `CrisisCard` inline in every mode and gets no pill.
 
 - The Chat/Work → Mentia handoff carries the exchange, not just an opener: `buildHandoffChat()` in `src/lib/handoff.ts` (pure, so `test:ui` covers it) copies the user message and the reply that prompted the offer, marked `carriedFrom`. Carried messages are read-only history, are sent to the live model as context, and are excluded from `prior` rotation. `handoffOpener()` keeps the user's own words. The safety note attaches to the first *non-carried* assistant reply, or a handed-off chat would never show it.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="ui" tests="100" failures="0">
+<testsuite name="ui" tests="112" failures="0">
   <testcase name="empty slot takes null"></testcase>
   <testcase name="peek does not consume"></testcase>
   <testcase name="take returns the value once"></testcase>
@@ -50,6 +50,14 @@
   <testcase name="the resumed reply does not offer another plan"></testcase>
   <testcase name="the resumed reply asks something specific"></testcase>
   <testcase name="a too-short message falls back to the generic opener"></testcase>
+  <testcase name="no visible mood label component"></testcase>
+  <testcase name="the words &quot;Detected emotion&quot; are gone from the UI"></testcase>
+  <testcase name="the mood palette map is gone with the chip"></testcase>
+  <testcase name="detection still gates the follow-up offer"></testcase>
+  <testcase name="the offer is given the conversation, not just the feeling"></testcase>
+  <testcase name="MessageList passes the conversation depth"></testcase>
+  <testcase name="emotion data is still stored on the message"></testcase>
+  <testcase name="the message still carries its feeling for rotation"></testcase>
   <testcase name="carried history does not consume the safety-note slot"></testcase>
   <testcase name="the note is not gated on carriedFrom at render time"></testcase>
   <testcase name="the carried divider only renders once"></testcase>
@@ -89,6 +97,10 @@
   <testcase name="the crisis pill has no prompt, so it stays available"></testcase>
   <testcase name="pill was offered on the first reply"></testcase>
   <testcase name="pill is withdrawn after it is used"></testcase>
+  <testcase name="the pill names the exam the person mentioned"></testcase>
+  <testcase name="the pill is not a generic &quot;talk about it&quot;"></testcase>
+  <testcase name="the pill sends a message in the same bank"></testcase>
+  <testcase name="with no topic the pill falls back to the plain one"></testcase>
   <testcase name="the breathing disc is always drawn (colour is not motion)"></testcase>
   <testcase name="scaling only happens when animation is allowed"></testcase>
   <testcase name="reduced motion defaults to still"></testcase>

@@ -13,9 +13,9 @@ const { HANDOFFS, handoffFor, handoffOpener } = await import(`${root}/src/data/f
 const { buildHandoffChat } = await import(`${root}/src/lib/handoff.ts`);
 const { MODELS, DEFAULT_MODEL, isKnownModel, isMentiaModel } = await import(`${root}/src/config.ts`);
 const { revealSupport, SUPPORT_FLASH_CLASS } = await import(`${root}/src/lib/revealSupport.ts`);
-const { FOLLOW_UPS } = await import(`${root}/src/data/followUps.ts`);
+const { FOLLOW_UPS, followUpFor } = await import(`${root}/src/data/followUps.ts`);
 const { analyse } = await import(`${root}/src/lib/lexicon.ts`);
-const { mentiaReply } = await import(`${root}/src/data/responses.ts`);
+const { mentiaReply, detectCategory } = await import(`${root}/src/data/responses.ts`);
 
 const results = [];
 const check = (name, cond, detail = '') => {
@@ -117,6 +117,20 @@ check('no disabled placeholder rows remain', MODELS.every((m) => !('disabled' in
   check('the resumed reply asks something specific', /\?/.test(first.content));
   // A short opener with nothing to say falls back instead of "ok. I'd like to…".
   check('a too-short message falls back to the generic opener', handoffOpener('ok', 'sadness') === HANDOFFS.sadness.opener);
+}
+
+// --- detection stays internal -----------------------------------------------
+{
+  const messageSrc = readFileSync(`${root}/src/components/Message.tsx`, 'utf8');
+  check('no visible mood label component', !/EmotionChip/.test(messageSrc));
+  check('the words "Detected emotion" are gone from the UI', !/Detected emotion/.test(messageSrc));
+  check('the mood palette map is gone with the chip', !/EMOTION_STYLE/.test(messageSrc));
+  // Detection must still drive the offer, even though it is not printed.
+  check('detection still gates the follow-up offer', /followUpFor\(message\.emotion, \{ text: userPrompt, depth: turnIndex \}\)/.test(messageSrc));
+  check('the offer is given the conversation, not just the feeling', /text: userPrompt/.test(messageSrc) && /depth: turnIndex/.test(messageSrc));
+  check('MessageList passes the conversation depth', /turnIndex=\{chat\.messages\.slice\(0, i\)\.filter/.test(readFileSync(`${root}/src/components/MessageList.tsx`, 'utf8')));
+  check('emotion data is still stored on the message', /emotion\?: Emotion/.test(readFileSync(`${root}/src/types.ts`, 'utf8')));
+  check('the message still carries its feeling for rotation', /emotion\?: Emotion/.test(readFileSync(`${root}/src/types.ts`, 'utf8')));
 }
 
 // --- the safety note survives a handoff -------------------------------------
@@ -250,7 +264,7 @@ check(
 {
   // Simulate the conversation: pill clicked, so the next assistant reply must not
   // offer the same label again.
-  const sadPill = Object.values(FOLLOW_UPS).find((f) => f.label === 'Wanna talk about it?' && f.prompt);
+  const sadPill = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'i am sad', depth: 0 });
   const shownAgain = (userPrompt) => {
     const raw = sadPill;
     const used = !!raw?.prompt && userPrompt?.trim() === raw.prompt;
@@ -258,6 +272,16 @@ check(
   };
   check('pill was offered on the first reply', !!shownAgain('i feel sad'));
   check('pill is withdrawn after it is used', shownAgain(sadPill.prompt) === undefined);
+}
+
+// --- the pill continues this conversation -----------------------------------
+{
+  const pill = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'I am sad I got a 3/10 on my exam', depth: 0 });
+  check('the pill names the exam the person mentioned', /exam/.test(pill.label), pill.label);
+  check('the pill is not a generic "talk about it"', pill.label !== 'I want to talk about it', pill.label);
+  check('the pill sends a message in the same bank', detectCategory(pill.prompt) === 'sad', detectCategory(pill.prompt));
+  const generic = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'i am sad', depth: 0 });
+  check('with no topic the pill falls back to the plain one', generic.label === 'I want to talk about it', generic.label);
 }
 
 // --- breathing card ---------------------------------------------------------

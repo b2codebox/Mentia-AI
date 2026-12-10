@@ -195,10 +195,61 @@ for (const [label, f] of Object.entries(FOLLOW_UPS)) {
   }
 }
 
+// The pill is a smart reply, so it is written in the first person: a
+// second-person question ("Feeling stressed?") reads like something noticed you.
+const firstPerson = (t) => /^(i|it|it's|there|can|my)\b/i.test((t ?? '').trim());
+for (const [label, f] of Object.entries(FOLLOW_UPS)) {
+  if (label === 'Urgent distress') continue;
+  check(`${label} pill is written in the first person`, firstPerson(f.label), f.label);
+  check(`${label} pill does not name a feeling at the person`, !/^(feeling|still|are you|do you|can't switch off\?)/i.test(f.label), f.label);
+  check(`${label} pill is not a question about their state`, !/\?$/.test(f.label), f.label);
+}
 const stressButton = followUpFor({ label: 'Stress', intensity: 'high' });
-check('stressed reply offers a stress question', stressButton?.label === 'Feeling stressed?', String(stressButton?.label));
+check('stressed reply offers a stress opener', stressButton?.label === 'There is too much on', String(stressButton?.label));
 const griefButton = followUpFor({ label: 'Grief', intensity: 'medium' });
-check('grief reply offers to talk', griefButton?.label === 'Wanna talk about it?', String(griefButton?.label));
+check('grief reply offers to talk about them', griefButton?.label === 'I want to talk about them', String(griefButton?.label));
+
+// --- the pill uses the conversation it is in --------------------------------
+const examPill = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'I am sad I got a 3/10 on my exam' });
+check('the pill picks up the exam', /exam/.test(examPill.label), examPill.label);
+check('the pill is not the generic one when a topic exists', examPill.label !== FOLLOW_UPS.Sadness.label);
+check('the topic pill still sends a sadness message', detectCategory(examPill.prompt) === 'sad', detectCategory(examPill.prompt));
+check('the topic pill keeps their feeling word', /sad/i.test(examPill.prompt), examPill.prompt);
+
+const parentPill = followUpFor({ label: 'Anxiety', intensity: 'medium' }, { text: 'i keep worrying about my parents' });
+check('anxiety pill names the parents', /parents/.test(parentPill.label), parentPill.label);
+check('the anxiety pill does not read as a diagnosis', !/anxiety disorder|anxious personality/i.test(parentPill.label));
+
+const nanPill = followUpFor({ label: 'Grief', intensity: 'medium' }, { text: 'my nan died last week' });
+check('grief pill names the person, not "parents"', /nan/.test(nanPill.label), nanPill.label);
+
+// Every topic-shaped pill must still route to its own bank, or the conversation jumps.
+for (const [label, text] of [
+  ['Sadness', 'the exam was awful and i am sad'],
+  ['Stress', 'i am so stressed about the coursework'],
+  ['Anxiety', 'i am anxious about the interview'],
+  ['Anger', 'i am furious about work'],
+  ['Frustration', 'brilliant, another exam'],
+  ['Grief', 'my grandad died'],
+  ['Fatigue', 'i cannot sleep'],
+  ['Hurt', 'they are bullying me at school'],
+  ['Low mood', 'i feel hopeless and empty'],
+]) {
+  const f = followUpFor({ label, intensity: 'medium' }, { text });
+  check(`${label} topic pill stays in its bank`, detectCategory(f.prompt) === FOLLOW_UPS[label].category, `${detectCategory(f.prompt)} ≠ ${FOLLOW_UPS[label].category}`);
+}
+
+// A longer conversation is offered a next step, not "tell me more" again.
+const early = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'i am sad', depth: 0 });
+const late = followUpFor({ label: 'Sadness', intensity: 'medium' }, { text: 'i am sad', depth: 3 });
+check('a second-turn pill changes once the conversation is deep', early.label !== late.label, `${early.label} / ${late.label}`);
+check('the deeper pill still routes to the same bank', detectCategory(late.prompt) === 'sad', detectCategory(late.prompt));
+check('the deeper pill does not repeat "tell me more"', !/tell me more|more about it/i.test(late.label), late.label);
+
+// Crisis is never reworded by the topic heuristic.
+const crisisPill = followUpFor({ label: 'Urgent distress', intensity: 'high' }, { text: 'i want to die because of the exam', depth: 4 });
+check('the crisis pill is untouched by topics or depth', crisisPill.action === 'support' && crisisPill.prompt === undefined);
+check('crisis is never turned into a chat prompt', FOLLOW_UPS['Urgent distress'].prompt === undefined);
 check(
   'low mood button does not name a condition',
   !/depress|disorder|diagnos/i.test(followUpFor({ label: 'Low mood', intensity: 'medium' })?.label ?? ''),

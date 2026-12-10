@@ -1,15 +1,15 @@
-import { Compass, MessageCircle, Target } from 'lucide-react';
+import { CalendarCheck, MessageCircle, Target } from 'lucide-react';
 import { useStore } from '../store';
 import { cx, todayISO } from '../lib/utils';
 import type { View } from '../types';
 
-const ITEMS: Array<{ view: View; label: string; icon: typeof Compass }> = [
+const ITEMS: Array<{ view: View; label: string; icon: typeof Target }> = [
   { view: 'chat', label: 'Chats', icon: MessageCircle },
   { view: 'checkin', label: 'Check-in', icon: Target },
-  { view: 'explore', label: 'Explore', icon: Compass },
+  { view: 'scheduled', label: 'Scheduled', icon: CalendarCheck },
 ];
 
-/** Mobile-only bottom navigation (Chats · Check-in · Explore). */
+/** Mobile-only bottom navigation (Chats · Check-in · Scheduled). */
 export function BottomNav() {
   const { view, setView, moods } = useStore();
   const checkedIn = moods.some((m) => m.date === todayISO());
@@ -18,7 +18,7 @@ export function BottomNav() {
     <nav aria-label="Primary" className="shrink-0 border-t border-line bg-sidebar pb-[max(6px,env(safe-area-inset-bottom))] md:hidden">
       <ul className="grid grid-cols-3">
         {ITEMS.map(({ view: v, label, icon: Icon }) => {
-          const active = view === v || (v === 'chat' && !['checkin', 'explore'].includes(view));
+          const active = view === v;
           return (
             <li key={v}>
               <button

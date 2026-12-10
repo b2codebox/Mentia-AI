@@ -10,8 +10,9 @@ before it is relied on, especially the AI Act timeline and the FTC cases.
 Strip the prototype framing and four facts drive almost every obligation:
 
 1. **It infers emotional state from text.** Keyword classification of stress, sadness, anxiety
-   and fatigue, displayed as `Detected emotion · high intensity`. In GDPR terms that is
-   **profiling** (Art. 4(4)), and the output concerns **mental health**, which is special
+   and fatigue. Hiding the label does not remove the inference: the feeling is still derived and
+   stored on the message, which is **profiling** (Art. 4(4)), and the output concerns **mental
+   health**, which is special
    category data (Art. 9(1); Recital 35 defines health data as covering "physical or mental
    health status").
 2. **It is built around a school.** The demo account is a teacher, the content is Year 9
@@ -108,7 +109,7 @@ monitoring.
 - **It performs assessment it is not competent to perform.** `Detected emotion · high
   intensity` is an assessment claim made from keywords. Standard 9.01 says opinions should rest
   on sufficient information; Standard 5.01 forbids deceptive statements. "It sounds like stress"
-  is honest; "Detected: Stress, high intensity" is not.
+  is honest; printing "Detected: Stress, high intensity" is not, which is why the label is now hidden.
 - **It invites disclosure it cannot hold.** A mood companion gets confidences. A scripted reply
   to "I'm being hit at home" is not just unhelpful, it is a safeguarding failure with a real
   child on the other end.
@@ -152,7 +153,7 @@ Demonstrated, not hypothetical:
   message. This is the single most serious finding.
 - **The safety note is on every Mentia reply**, which makes it wallpaper. It is also static and
   locale-blind ("your local emergency number" with no number).
-- **The emotion chip asserts detection.** Wording, not data, is the problem.
+- **A visible label would assert detection.** The feeling therefore stays in the message data and is never printed; only the offer it informs is shown.
 - **A shared classroom device leaks mood history to the next student.** Retention and "delete
   everything" help, but there is no idle wipe and no per-student session.
 - **The live model can send a minor's mental-health text to a China-hosted API** by pasting a

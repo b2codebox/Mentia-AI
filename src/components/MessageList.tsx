@@ -61,6 +61,7 @@ export function MessageList({ chat }: { chat: Chat }) {
               // Chat/Work have no emotion chip, so a reply is matched to the
               // message that prompted it: that is what the offer pill reads.
               userPrompt={[...chat.messages.slice(0, i)].reverse().find((p) => p.role === 'user')?.content}
+              turnIndex={chat.messages.slice(0, i).filter((p) => p.role === 'assistant' && !p.carriedFrom).length}
             />
           </Fragment>
         ))}

@@ -4,8 +4,7 @@ import { BottomNav } from './components/BottomNav';
 import { ChatView } from './components/ChatView';
 import { CheckinView } from './components/CheckinView';
 import { DemoGuide } from './components/DemoGuide';
-import { ImagesPage } from './components/ImagesPage';
-import { PlaceholderPage } from './components/PlaceholderPage';
+import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { Toast } from './components/Toast';
@@ -73,11 +72,9 @@ export default function App() {
     case 'checkin':
       page = <CheckinView />;
       break;
-    case 'images':
-      page = <ImagesPage />;
+    case 'scheduled':
+      page = <ScheduledView />;
       break;
-    default:
-      page = <PlaceholderPage view={view} />;
   }
 
   return (

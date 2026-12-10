@@ -2,16 +2,7 @@ import type { ModelId } from './config';
 
 export type Mode = 'chat' | 'work' | 'mentia';
 
-export type View =
-  | 'chat'
-  | 'checkin'
-  | 'images'
-  | 'scheduled'
-  | 'library'
-  | 'plugins'
-  | 'apps'
-  | 'codes'
-  | 'explore';
+export type View = 'chat' | 'checkin' | 'scheduled';
 
 export type Intensity = 'low' | 'medium' | 'high';
 
@@ -82,10 +73,21 @@ export interface AIConfig {
   remember: boolean;
 }
 
+/**
+ * When the app should prompt a check-in. Stored as local wall-clock time
+ * ("HH:MM") because that is what the person picked; the next occurrence is
+ * computed against the current clock each render, never stored.
+ */
+export interface CheckinSchedule {
+  daily: { on: boolean; time: string };
+  weekly: { on: boolean; time: string; /** 0 = Sunday … 6 = Saturday */ day: number };
+}
+
 export interface Settings {
   theme: 'light' | 'dark';
   language: string;
   customInstructions: string;
   aboutYou: string;
   ai: AIConfig;
+  schedule: CheckinSchedule;
 }

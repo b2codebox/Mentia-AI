@@ -60,7 +60,7 @@ By default every reply is canned and comes from the neutral **Standard** style �
 
 Once enabled, the model writes the prose and streams it into the same message bubble. What stays deterministic:
 
-- the **emotion chip** (keyword detection on your message),
+- the **internal feeling label** (keyword detection on your message, never shown),
 - the **breathing / check-in widget**,
 - the **safety note** on Mentia replies.
 
@@ -158,7 +158,7 @@ Edit `src/config.ts`. It holds the signed-in account (`Alex Rivera`, `alex.river
 Press **?** (or open **Settings → General → Demo guide**) to show a small panel with 5 suggested steps:
 
 1. Switch to the **Mentia AI** tab.
-2. Click **"I'm feeling stressed"**. The reply streams in with a *Detected emotion* chip, a safety note and a breathing card.
+2. Click **"I'm feeling stressed"**. The reply streams in with a safety note and a breathing card. The detected feeling is not printed anywhere: it stays in the message data and only decides which follow-up is offered.
 3. Press **Start** on the 4-7-8 breathing card.
 4. Open **Daily check-in & mood history** (or the **Check-in** tab on mobile) and tap a face. It appears on the weekly chart.
 5. Tap the blue **voice** button for the simulated voice mode.
@@ -175,7 +175,7 @@ src/
     moods.ts           7-day seed values for the mood chart + check-in merge
     suggestions.ts     greetings and suggestion cards per mode
     seedChats.ts       example "Recents"
-    pages.ts           mock cards for Library, Explore, Codes, Scheduled, Plugins, Apps
+    moods.ts           mood scale, seed week and weekly aggregation
     demoGuide.ts       the 5 presentation steps
   lib/
     markdown.tsx       small Markdown renderer (headings, lists, bold, code blocks + copy)
@@ -184,7 +184,7 @@ src/
     utils.ts
   components/          Sidebar, TopBar, ModelPicker, ModeTabs, Greeting, SuggestionCards,
                        Composer, MessageList, Message, MoodCheckin, MoodChart, BreathingCard,
-                       VoiceOverlay, SettingsModal, ImagesPage, Toast, BottomNav, …
+                       VoiceOverlay, SettingsModal, ScheduledView, WeeklyReview, Toast, BottomNav, …
 tailwind.config.js     theme tokens (colors sampled from the design image)
 .github/workflows/
   deploy-pages.yml     builds dist/ and publishes it to GitHub Pages
@@ -212,9 +212,26 @@ The canned bank used to answer every sadness message with the same opener, which
 - **Rotation:** a reply already used for that feeling is not reused until the pool cycles, so consecutive turns differ.
 - **Escalation:** when the same feeling comes back, or the first message is already severe ("had enough", "for weeks", "really"), the reply moves to an escalated pool: it names the weight, drops the question they just answered, and asks something more specific. A light tip is the wrong answer to a heavy disclosure.
 - **Continuity:** a short keyword-free reply ("it has been weeks now") inherits the feeling from the previous assistant turn instead of falling back to the neutral bank.
-- **The pill retires itself:** once you tap *Wanna talk about it?*, that same offer is not shown again for that exchange.
+- **The pill retires itself:** once you tap it, that same offer is not shown again for that exchange.
 
 The prompt for the live model says the same thing in its *Continuity and severity* section (manifest v1.1.0), so the real backend and the demo behave alike.
+
+### Scheduled check-ins
+
+The sidebar is now the whole product: **Chats**, **Check-in** and **Scheduled**. The mock Library, Images, Plugins, Apps, Codes and Explore pages are gone rather than hidden.
+
+*Scheduled* is a real settings page: turn the daily check-in and the weekly check-up on or off, choose a time and (for the weekly one) a day. Nothing is stored as a timestamp — `src/lib/schedule.ts` computes the next occurrence from the clock, so it cannot go stale, and the page lists what is coming up and marks a check-in as due once its time has passed.
+
+*Check-in* gained the **weekly check-up**: days logged, average, streak, best and hardest day, said in a sentence, plus one note per week saved on this device. The note is keyed by the Sunday of that week, so a new week starts empty. Reminders are in-app only: nothing is emailed or pushed, and nothing here is compulsory.
+
+### The follow-up pills read the conversation
+
+A pill that says *"Wanna talk about it?"* is a tell: it only makes sense if something was quietly classified, and it asks the person to explain themselves again. So the suggestions work like smart replies instead:
+
+- **First person.** *"I keep coming back to the exam"*, not *"Feeling stressed?"*. Nothing in the text points at a detection.
+- **The topic comes from what they wrote.** `src/lib/topics.ts` matches exam, coursework, parents, school, work, money, sleep, a person's name and so on, and the phrase is built so any of them fits: *"I can't switch off from the coursework"*, *"I want to talk about my nan"*, *"I'm still angry about work"*. No topic, no injection — the plain sentence is used instead.
+- **Depth matters.** After two or three turns, *"tell me more"* is the wrong offer, so it moves to a next step: *"I want to say the whole thing"*, *"I want to work out what comes first"*.
+- **The prompt still lands in the right bank.** Every shaped message keeps its feeling word, and `followUpFor` falls back to the plain phrasing if `detectCategory` would send it somewhere else. Crisis is never reworded.
 
 ### Handing over to Mentia AI
 
@@ -243,7 +260,7 @@ Under every reply where a feeling was detected, the action row gets one contextu
 
 ### Chat/Work → Mentia AI handoff
 
-In Chat and Work there is no emotion chip and no support card, so when a reply answers a message with a detected feeling, a glowing pastel pill appears after the regenerate button: *Let me help with that anger*, *Let me help you switch off*, and so on. Clicking it opens a fresh **Mentia AI** chat with an editable first line already in the composer — nothing is sent on the person's behalf, and the original conversation stays in Recents.
+In Chat and Work there is no mood layer and no support card, so when a reply answers a message with a detected feeling, a glowing pastel pill appears after the regenerate button: *Let me help with that anger*, *Let me help you switch off*, and so on. Clicking it opens a fresh **Mentia AI** chat with an editable first line already in the composer — nothing is sent on the person's behalf, and the original conversation stays in Recents.
 
 - Crisis is the exception: the support card renders inline in Chat too, and no handoff pill is shown, because pointing someone at another tab is not help.
 - `Reflective` (nothing detected) gets no pill.

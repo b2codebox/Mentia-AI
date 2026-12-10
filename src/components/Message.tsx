@@ -9,37 +9,9 @@ import { MentiaGlow } from './MentiaGlow';
 import { useStore } from '../store';
 import { Markdown } from '../lib/markdown';
 import { copyText, cx } from '../lib/utils';
-import type { Emotion, Message as Msg } from '../types';
+import type { Message as Msg } from '../types';
 import { BreathingCard } from './BreathingCard';
 import { CrisisCard } from './CrisisCard';
-
-const EMOTION_STYLE: Record<string, string> = {
-  Stress: 'from-[#FCB5EB] to-[#FEEC8B]',
-  Anxiety: 'from-[#E5CEFB] to-[#BBF1F8]',
-  Sadness: 'from-[#BBF1F8] to-[#E5CEFB]',
-  Fatigue: 'from-[#FEEC8B] to-[#B7F2CE]',
-  Reflective: 'from-[#B7F2CE] to-[#BBF1F8]',
-  'Low mood': 'from-[#D9D4F5] to-[#BBF1F8]',
-  Anger: 'from-[#FCB5EB] to-[#F7A8C8]',
-  Grief: 'from-[#E5CEFB] to-[#D9D4F5]',
-  Hurt: 'from-[#F7A8C8] to-[#E5CEFB]',
-  'Urgent distress': 'from-[#F7A8C8] to-[#E8B923]',
-  Frustration: 'from-[#FEEC8B] to-[#FCB5EB]',
-};
-
-export function EmotionChip({ emotion }: { emotion: Emotion }) {
-  return (
-    <div className="mb-2 flex flex-wrap items-center gap-2 text-[14px]">
-      <span className="text-muted">Detected emotion</span>
-      <span
-        className={cx('inline-flex items-center rounded-full bg-gradient-to-r px-2.5 py-0.5 font-medium text-onpastel', EMOTION_STYLE[emotion.label] ?? EMOTION_STYLE.Reflective)}
-        aria-label={`${emotion.label}, ${emotion.intensity} intensity`}
-      >
-        {emotion.label} · {emotion.intensity}
-      </span>
-    </div>
-  );
-}
 
 function ActionButton({ label, onClick, pressed, children }: { label: string; onClick: () => void; pressed?: boolean; children: React.ReactNode }) {
   return (
@@ -63,14 +35,21 @@ interface Props {
   showEmotion: boolean;
   /** The user message this reply answers. Used by the Chat/Work handoff pill. */
   userPrompt?: string;
+  /** Assistant turns before this one, so the follow-up offer can go deeper. */
+  turnIndex?: number;
 }
 
-export function Message({ message, streaming, showSafety, showEmotion, userPrompt }: Props) {
+export function Message({ message, streaming, showSafety, showEmotion, userPrompt, turnIndex = 0 }: Props) {
   const { regenerate, editMessage, setFeedback, send, showToast, streamingId, handoffToMentia, mode } = useStore();
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
-  const rawFollowUp = showEmotion && !streaming && message.role === 'assistant' ? followUpFor(message.emotion) : undefined;
+  // The offer reads the message it answers, so it continues the topic they
+  // actually raised instead of asking a generic "want to talk about it?".
+  const rawFollowUp =
+    showEmotion && !streaming && message.role === 'assistant'
+      ? followUpFor(message.emotion, { text: userPrompt, depth: turnIndex })
+      : undefined;
   // They already took this offer: repeating it is the same question twice.
   const followUpUsed = !!rawFollowUp?.prompt && userPrompt?.trim() === rawFollowUp.prompt;
   const followUp = followUpUsed ? undefined : rawFollowUp;
@@ -174,7 +153,6 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
 
   return (
     <div className="min-w-0">
-      {showEmotion && message.emotion && <EmotionChip emotion={message.emotion} />}
       <Markdown source={message.content} />
       {streaming && <span className="ml-0.5 inline-block h-4 w-2 animate-dot-pulse rounded-sm bg-ink align-[-2px]" aria-hidden />}
       {message.stopped && <p className="mt-2 text-[14px] italic text-muted">Response stopped</p>}
