@@ -8,6 +8,7 @@ import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
 import { MentiaIconDefs } from './components/MentiaIcon';
+import { PersonHandoff } from './components/PersonHandoff';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { VoiceOverlay } from './components/VoiceOverlay';
@@ -98,6 +99,7 @@ export default function App() {
       </div>
 
       <SettingsModal />
+      <PersonHandoff />
       <DemoGuide />
       <VoiceOverlay />
       <Toast />

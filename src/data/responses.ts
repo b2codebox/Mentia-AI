@@ -288,26 +288,16 @@ Is this happening at school, online, or both?`,
     variants: [
       `Thank you for telling me. That sounds unbearable, and you deserve real support right now — more than an app can give.
 
-**Please do one of these now:**
-- If you might act on this, call your local emergency number (112 in the EU and UK, 911 in the US).
-- Tell an adult who is with you or can get to you — a parent, a teacher, a neighbour.
-- Stay where there are other people until you've spoken to someone.
+If you might act on this, use the call button below. A person answers, not a machine.
 
-You are not in trouble for saying this, and you are not a burden. This is the one situation where I should hand over to a person immediately.
-
-Is there someone you can message in the next five minutes?`,
+You are not in trouble for saying this, and you are not a burden. Is there someone you can message in the next five minutes?`,
       `I'm really glad you said this out loud. What you're describing is too heavy to hold alone, and I don't want you to.
 
-**Right now:**
-- If you are in danger, contact emergency services (112 in the EU and UK, 911 in the US).
-- If you've already hurt yourself, get medical help today.
-- Tell one person nearby, even if it's just "I'm not okay".
+Use the call button below if you are in danger. If you've already hurt yourself, get medical help today.
 
-You don't need a speech. You need a human in the room.
-
-Who is the nearest adult you could speak to?`,
+You don't need a speech. You need a human in the room. Who is the nearest adult you could speak to?`,
     ],
-    fast: `I'm glad you told me. This needs a person, not an app. If you might act on this, contact your local emergency number (112 EU/UK, 911 US) or tell an adult who is with you right now.
+    fast: `I'm glad you told me. This needs a person, not an app. If you might act on this, use the call button below, or tell an adult who is with you right now.
 
 Is there someone you can message in the next five minutes?`,
   },

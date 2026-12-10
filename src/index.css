@@ -14,7 +14,10 @@
     --line: 229 229 226;
     --ink: 17 17 17;
     --muted: 92 92 92;
-    --subtle: 128 128 128;
+    /* 108,108,108: 5.07:1 on the canvas, 5.25:1 on a card, 4.98:1 on the
+       sidebar. The old 128,128,128 was 3.75–3.95:1 and failed AA for the
+       14–15px labels it carries. */
+    --subtle: 108 108 108;
     --brand: 62 122 252;
     --brand-ink: 37 99 235;
     --chart-cyan: 34 179 211;
@@ -144,25 +147,6 @@
 @media (prefers-reduced-motion: reduce) {
   .breath-move {
     transition-duration: var(--breath-ms, 4s) !important;
-  }
-}
-
-/* "Get support now" flashes the crisis card so the jump is visible even when the
-   card is already on screen. Colour is a red-tinted ring, not a fill, so nothing
-   obscures the emergency numbers. */
-.support-flash {
-  animation: support-flash 1.5s ease-out;
-}
-
-@keyframes support-flash {
-  0% {
-    box-shadow: 0 0 0 0 rgb(220 38 38 / 0);
-  }
-  15% {
-    box-shadow: 0 0 0 3px rgb(220 38 38 / 0.55);
-  }
-  100% {
-    box-shadow: 0 0 0 3px rgb(220 38 38 / 0);
   }
 }
 

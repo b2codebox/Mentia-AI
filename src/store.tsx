@@ -8,7 +8,7 @@ import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
-import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
+import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
 
@@ -38,6 +38,8 @@ interface Store {
   toast: Toast | null;
   settingsTab: SettingsTab | null;
   demoOpen: boolean;
+  /** The "Talk to a person" dialog: choose, consent, prototype room. */
+  personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
   sidebarCollapsed: boolean;
   drawerOpen: boolean;
@@ -75,6 +77,8 @@ interface Store {
   openSettings: (tab?: SettingsTab | null) => void;
   setDemoOpen: (open: boolean) => void;
   setVoiceOpen: (v: 'voice' | 'dictate' | null) => void;
+  openPerson: () => void;
+  closePerson: () => void;
   setSidebarCollapsed: (v: boolean) => void;
   setDrawerOpen: (v: boolean) => void;
   consumeDictation: () => string | null;
@@ -165,6 +169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [personOpen, setPersonOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState<'voice' | 'dictate' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => load('sidebarCollapsed', false));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -435,7 +440,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setStreamingId(null);
       setThinking(false);
 
-      const chat = buildHandoffChat({ opener, from, exchange }, { temporary });
+      const chat = buildHandoffChat(
+        { opener, from, exchange },
+        { temporary, titleIndex: chats.filter((c) => c.mode === 'mentia').length },
+      );
       setChats((cs) => [chat, ...cs]);
       setActiveChatId(chat.id);
       setModeState('mentia');
@@ -445,7 +453,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDictation(opener);
       showToast('Opened in Mentia AI with your conversation — nothing is sent until you press send');
     },
-    [setDictation, showToast, temporary],
+    [chats, setDictation, showToast, temporary],
   );
 
   const openChat = (id: string) => {
@@ -470,7 +478,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!chat) {
       chat = {
         id: uid(),
-        title: titleFrom(trimmed || attachments[0]?.name || 'New chat'),
+        // Mentia chats get a discreet title: the sidebar is on screen, and a
+        // title built from the first message can expose a crisis disclosure.
+        title: chatTitle(mode, trimmed || attachments[0]?.name || 'New chat', chats.filter((c) => c.mode === 'mentia').length),
         mode,
         model,
         messages: [userMsg],
@@ -508,7 +518,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const chat: Chat = {
       id: uid(),
-      title,
+      title: chatTitle(mode, title, chats.filter((c) => c.mode === 'mentia').length),
       mode,
       model,
       messages: [{ id: uid(), role: 'assistant', content: question, invitation: true }],
@@ -712,6 +722,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast,
     settingsTab,
     demoOpen,
+    personOpen,
     voiceOpen,
     sidebarCollapsed,
     drawerOpen,
@@ -744,6 +755,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openSettings,
     setDemoOpen,
     setVoiceOpen,
+    openPerson: () => setPersonOpen(true),
+    closePerson: () => setPersonOpen(false),
     setSidebarCollapsed,
     setDrawerOpen,
     consumeDictation,

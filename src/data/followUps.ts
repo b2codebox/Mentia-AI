@@ -23,10 +23,8 @@ import { topicFor } from '../lib/topics.ts';
 export interface FollowUp {
   /** Button text. Phrased as a question about the feeling, not a label. */
   label: string;
-  /** Sent as the person's next message. Omitted for the crisis action. */
+  /** Sent as the person's next message. */
   prompt?: string;
-  /** Crisis: scroll to and focus the support card instead of sending. */
-  action?: 'support';
   /** Which reply bank the prompt should land in, when sent to the canned path. */
   category?: MoodCategory;
 }
@@ -41,7 +39,7 @@ export interface FollowUpContext {
 
 export const FOLLOW_UPS: Record<string, FollowUp> = {
   Stress: {
-    label: 'There is too much on',
+    label: 'There is too much going on',
     prompt: "Yeah, I'm still really stressed about it. Can we work out what to tackle first?",
     category: 'stress',
   },
@@ -84,10 +82,6 @@ export const FOLLOW_UPS: Record<string, FollowUp> = {
     label: 'I need to vent',
     prompt: "Yeah, I'm still really angry about it. Can I vent for a minute?",
     category: 'anger',
-  },
-  'Urgent distress': {
-    label: 'Get support now',
-    action: 'support',
   },
 };
 
@@ -200,8 +194,6 @@ export function followUpFor(emotion?: Emotion, ctx: FollowUpContext = {}): Follo
   if (!emotion) return undefined;
   const base = FOLLOW_UPS[emotion.label];
   if (!base) return undefined;
-  // Crisis is never reworded: the support card is the safety-critical path.
-  if (base.action === 'support') return base;
 
   const deeper = (ctx.depth ?? 0) >= 2 ? DEEPER[emotion.label] : undefined;
   const topic = topicFor(ctx.text);
