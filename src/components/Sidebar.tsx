@@ -82,11 +82,11 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
   }
 
   return (
-    <div className={cx('group relative flex items-center rounded-[10px]', active ? 'bg-active' : 'hover:bg-hover')}>
+    <div className={cx('group relative flex items-center rounded-xl', active ? 'bg-active' : 'hover:bg-hover')}>
       <button
         type="button"
         onClick={() => openChat(chat.id)}
-        className="min-w-0 flex-1 truncate rounded-[10px] px-3 py-2 text-left text-[16px] leading-6"
+        className="min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-left text-[15px] leading-6"
         aria-current={active ? 'page' : undefined}
       >
         {chat.title}
@@ -222,7 +222,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
 
   if (collapsed) {
     return (
-      <nav aria-label="Sidebar" className="flex h-full w-rail flex-col items-center gap-1 border-r border-line bg-sidebar py-3">
+      <nav aria-label="Sidebar" className="rail flex h-full w-rail flex-col items-center gap-1 bg-sidebar py-3">
         <button type="button" className="icon-btn" onClick={() => setSidebarCollapsed(false)} aria-label="Expand sidebar">
           <PanelLeft size={20} aria-hidden />
         </button>
@@ -256,10 +256,10 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
   }
 
   return (
-    <nav aria-label="Sidebar" className={cx('flex h-full flex-col bg-sidebar', inDrawer ? 'w-[min(300px,86vw)]' : 'w-sidebar border-r border-line')}>
+    <nav aria-label="Sidebar" className={cx('rail flex h-full flex-col bg-sidebar', inDrawer ? 'w-[min(300px,86vw)]' : 'w-sidebar')}>
       {/* header */}
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <span className="text-[19px] font-semibold tracking-tight">{BRAND_WORDMARK}</span>
+        <span className="px-1 font-display text-[26px] leading-8">{BRAND_WORDMARK}</span>
         <div className="flex items-center">
           <button type="button" className="icon-btn" onClick={() => setSearching((v) => !v)} aria-label="Search chats" aria-expanded={searching}>
             <Search size={20} aria-hidden />
@@ -299,8 +299,12 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
       )}
 
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <button type="button" onClick={newChat} className={cx('nav-row', onEmptyChat && 'bg-active')}>
-          <SquarePen size={19} aria-hidden /> New chat
+        <button
+          type="button"
+          onClick={newChat}
+          className="mx-1 mb-3 mt-1 flex w-[calc(100%-8px)] items-center justify-center gap-2 rounded-2xl bg-brand px-3 py-2.5 text-[15px] font-semibold text-shell transition-opacity hover:opacity-90"
+        >
+          <SquarePen size={18} aria-hidden /> New chat
         </button>
         {NAV.map(({ view: v, label, icon: Icon }) => (
           <button
@@ -318,7 +322,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
         ))}
 
         <div className="mt-6 flex items-center justify-between px-3 pb-1">
-          <h3 className="text-[15px] text-muted">Projects</h3>
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Projects</h3>
           <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
             <Plus size={15} aria-hidden /> New project
           </button>
@@ -333,7 +337,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
           ))
         )}
 
-        <h3 className="mt-6 px-3 pb-1 text-[15px] text-muted">Recents</h3>
+        <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recents</h3>
         {recents.length === 0 ? (
           <p className="px-3 py-1.5 text-[15px] text-subtle">{query ? 'No matching chats' : 'No chats yet'}</p>
         ) : (

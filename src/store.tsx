@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
 import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
 import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, type HistoryMessage } from './lib/qwen';
+import { DEFAULT_VOICE, envVoiceConfig } from './lib/elevenlabs';
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
@@ -10,8 +11,9 @@ import { clearAll, load, loadSession, remove, removeSession, save, saveSession }
 import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
+import { spokenMessages, type SpokenTurn } from './lib/spoken';
 
-export type SettingsTab = 'general' | 'personalization' | 'ai' | 'data';
+export type SettingsTab = 'general' | 'personalization' | 'ai' | 'voice' | 'data';
 
 interface Toast {
   id: number;
@@ -48,6 +50,8 @@ interface Store {
   newChat: () => void;
   openChat: (id: string) => void;
   send: (text: string, attachments?: Attachment[]) => void;
+  /** Write a finished agent call into the chat. */
+  saveCall: (turns: SpokenTurn[]) => void;
   stop: () => void;
   regenerate: (messageId: string) => void;
   editMessage: (messageId: string, text: string) => void;
@@ -95,6 +99,7 @@ const DEFAULT_SETTINGS: Settings = {
   customInstructions: '',
   aboutYou: '',
   ai: DEFAULT_AI,
+  voice: DEFAULT_VOICE,
   schedule: DEFAULT_SCHEDULE,
 };
 
@@ -134,10 +139,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       daily: { ...DEFAULT_SCHEDULE.daily, ...(saved.schedule?.daily ?? {}) },
       weekly: { ...DEFAULT_SCHEDULE.weekly, ...(saved.schedule?.weekly ?? {}) },
     };
+    const rememberedVoice = load<string>('voiceKey', '');
+    const seededVoice = envVoiceConfig();
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
       schedule,
+      voice: {
+        ...DEFAULT_VOICE,
+        ...(saved.voice ?? {}),
+        ...seededVoice,
+        apiKey: rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
+        remember: !!rememberedVoice && !loadSession('voiceKey'),
+      },
       ai: {
         ...ai,
         apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
@@ -174,17 +188,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // ---- persistence -------------------------------------------------------
   useEffect(() => save('chats', pruneChats(chats.filter((c) => !c.temporary))), [chats]);
   useEffect(() => {
-    // The key never goes into the settings blob. It lives either in
+    // Keys never go into the settings blob. Each lives either in
     // localStorage (opted in with "remember") or sessionStorage (tab only).
-    save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' } });
-    const key = settings.ai.apiKey;
-    if (settings.ai.remember && key) {
-      save('aiKey', key);
-      removeSession('aiKey');
-    } else {
-      saveSession('aiKey', key);
-      remove('aiKey');
-    }
+    save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' }, voice: { ...settings.voice, apiKey: '' } });
+    const keep = (name: string, key: string, remember: boolean) => {
+      if (remember && key) {
+        save(name, key);
+        removeSession(name);
+      } else {
+        saveSession(name, key);
+        remove(name);
+      }
+    };
+    keep('aiKey', settings.ai.apiKey, settings.ai.remember);
+    keep('voiceKey', settings.voice.apiKey, settings.voice.remember);
   }, [settings]);
   useEffect(() => save('moods', moods), [moods]);
   useEffect(() => save('reviews', reviews), [reviews]);
@@ -478,6 +495,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /** Nothing is generated here: the agent already answered out loud. */
+  const saveCall = (turns: SpokenTurn[]) => {
+    const current = view === 'chat' ? activeChat : null;
+    const messages = spokenMessages(turns, current?.messages ?? []);
+    if (!messages.length) return;
+    if (current) {
+      patchChat(current.id, (c) => ({ ...c, messages: [...c.messages, ...messages], updatedAt: Date.now() }));
+      return;
+    }
+    const created: Chat = {
+      id: uid(),
+      title: titleFrom(messages[0].content),
+      mode: 'mentia',
+      model: 'mentia-1',
+      messages,
+      updatedAt: Date.now(),
+      temporary: temporary || undefined,
+    };
+    setChats((cs) => [created, ...cs]);
+    setActiveChatId(created.id);
+    setModeState('mentia');
+    setModel('mentia-1');
+    setViewState('chat');
+  };
+
   const stop = () => {
     clearTimer();
     abortRef.current?.abort();
@@ -655,6 +697,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     newChat,
     openChat,
     send,
+    saveCall,
     stop,
     regenerate,
     editMessage,

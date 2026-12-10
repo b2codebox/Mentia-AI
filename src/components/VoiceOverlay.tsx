@@ -2,14 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp, Mic, MicOff, X } from 'lucide-react';
 import { useStore } from '../store';
+import { voiceReady } from '../lib/elevenlabs';
 import { cx, usePrefersReducedMotion } from '../lib/utils';
 import { MentiaMark } from './Icons';
+import { LiveVoice } from './LiveVoice';
+import { AgentVoice } from './AgentVoice';
 
-// Simulated voice mode: no microphone access, no audio. A canned transcript is "heard".
+// Voice mode is live when an ElevenLabs key is set: a call with the agent if an
+// agent ID is set (AgentVoice), else one turn at a time (LiveVoice), which is
+// also the fallback when the agent fails. Otherwise, and
+// always for dictation, it is simulated: no microphone access, no audio. A
+// canned transcript is "heard".
 const TRANSCRIPT = "I've been feeling really stressed about exams this week";
 const BARS = 28;
 
 export function VoiceOverlay() {
+  const { voiceOpen, settings } = useStore();
+  const [failed, setFailed] = useState<{ reason: string; crisis: boolean } | null>(null);
+
+  // Closing voice mode gives the agent another chance next time.
+  useEffect(() => {
+    if (!voiceOpen) setFailed(null);
+  }, [voiceOpen]);
+
+  if (voiceOpen === 'voice' && voiceReady(settings.voice)) {
+    if (settings.voice.agentId.trim() && !failed) return <AgentVoice onFail={(reason, crisis) => setFailed({ reason, crisis })} />;
+    return (
+      <LiveVoice
+        notice={failed ? `Live call unavailable, using standard voice. ${failed.reason}` : undefined}
+        startWithCrisis={failed?.crisis}
+      />
+    );
+  }
+  return <SimulatedVoice />;
+}
+
+function SimulatedVoice() {
   const { voiceOpen, setVoiceOpen, send, setDictation } = useStore();
   const reduced = usePrefersReducedMotion();
   const [heard, setHeard] = useState('');

@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
+import { AudioLines, Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
 import { ACCOUNT } from '../config';
 import { useStore, type SettingsTab } from '../store';
 import { AI_PRESETS, aiReady, streamChat } from '../lib/qwen';
+import { voiceReady } from '../lib/elevenlabs';
 import { cx } from '../lib/utils';
 import { Modal } from './Modal';
+import { VoicePanel } from './VoiceSettings';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Cog }> = [
   { id: 'general', label: 'General', icon: Cog },
   { id: 'personalization', label: 'Personalization', icon: SlidersHorizontal },
   { id: 'ai', label: 'AI backend', icon: PlugZap },
+  { id: 'voice', label: 'Voice', icon: AudioLines },
   { id: 'data', label: 'Data controls', icon: Database },
 ];
 
@@ -262,6 +265,8 @@ function AIPanel() {
 function DataPanel() {
   const { chats, moods, settings, clearChats, deleteEverything, temporary } = useStore();
   const live = aiReady(settings.ai);
+  const agentNote = settings.voice.agentId.trim() ? ' ElevenLabs keeps its own record of each voice call.' : '';
+  const voiceNote = voiceReady(settings.voice) ? ' In voice mode, your speech and the spoken replies also go to ElevenLabs.' + agentNote : '';
   const [confirmChats, setConfirmChats] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const savedChats = chats.filter((c) => !c.temporary).length;
@@ -271,13 +276,13 @@ function DataPanel() {
       name: 'Temporary',
       on: temporary,
       body: 'Not stored at all: no history, not in Recents, gone when the tab closes.',
-      note: live ? 'Your messages still go to the model you configured.' : 'Nothing leaves this device.',
+      note: (live ? 'Your messages still go to the model you configured.' : voiceNote ? 'Typed messages stay on this device.' : 'Nothing leaves this device.') + voiceNote,
     },
     {
       name: 'On this device',
       on: !temporary,
       body: 'Chats and check-ins stay in this browser. Newest 50 chats, 30 days, then dropped.',
-      note: live ? 'Each message is also sent to the model you configured.' : 'Nothing is sent to a server.',
+      note: (live ? 'Each message is also sent to the model you configured.' : voiceNote ? 'Typed messages are not sent to a server.' : 'Nothing is sent to a server.') + voiceNote,
     },
     {
       name: 'Hosted account',
@@ -350,7 +355,7 @@ function DataPanel() {
         )}
       </Row>
 
-      <Row label="Delete everything" hint="Chats, check-ins, projects, settings and the session API key. No undo.">
+      <Row label="Delete everything" hint="Chats, check-ins, projects, settings and API keys. No undo.">
         {confirmAll ? (
           <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Confirm deleting all local data">
             <span className="text-[15px]">Delete all local data?</span>
@@ -382,9 +387,12 @@ function DataPanel() {
       <Row
         label="Where is my data?"
         hint={
-          live
+          (live
             ? 'Chats, check-ins and settings live in this browser only. Because the live model is on, the messages you send also go to the endpoint you configured, under its own retention terms.'
-            : 'Chats, check-ins and settings live in this browser only (localStorage). Nothing is sent to a server, and no account exists to tie them to.'
+            : voiceNote
+              ? 'Chats, check-ins and settings are saved in this browser only (localStorage). Typed messages are not sent to a server.'
+              : 'Chats, check-ins and settings live in this browser only (localStorage). Nothing is sent to a server, and no account exists to tie them to.') +
+          voiceNote
         }
       >
         <span />
@@ -501,6 +509,8 @@ export function SettingsModal() {
           )}
 
           {tab === 'ai' && <AIPanel />}
+
+          {tab === 'voice' && <VoicePanel />}
 
           {tab === 'data' && <DataPanel />}
         </div>

@@ -31,30 +31,17 @@ export function ChatView() {
   // empty state
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[704px] flex-col px-4 pb-6 pt-8 md:justify-center md:px-0 md:pb-[9vh] md:pt-0">
+      <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col px-4 pb-6 pt-6 md:justify-center md:px-8 md:pb-[8vh] md:pt-0">
         {temporary && (
-          <p className="mb-4 text-center text-[15px] text-muted">Temporary chat · this conversation won’t appear in Recents</p>
+          <p className="mb-4 text-[15px] text-muted">Temporary chat · this conversation won’t appear in Recents</p>
         )}
         <Greeting mode={mode} />
-        {mode === 'mentia' ? (
-          <>
-            <div className="mt-7 md:mt-8">
-              <SuggestionCards mode={mode} onPick={(t) => send(t)} />
-            </div>
-            <div className="mt-5 md:mt-7">
-              <Composer autoFocus={false} />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="mt-7 md:mt-8">
-              <Composer autoFocus={false} />
-            </div>
-            <div className="mt-4 md:px-2">
-              <SuggestionCards mode={mode} onPick={(t) => send(t)} />
-            </div>
-          </>
-        )}
+        <div className="mt-7">
+          <SuggestionCards mode={mode} onPick={(t) => send(t)} />
+        </div>
+        <div className="mt-4">
+          <Composer autoFocus={false} />
+        </div>
 
         {mode === 'mentia' && (
           <>
@@ -63,7 +50,7 @@ export function ChatView() {
               <MoodChart compact onOpen={() => setView('checkin')} />
             </div>
             {/* desktop: a quiet link so the check-in view is one click away */}
-            <div className="mt-5 hidden justify-center md:flex">
+            <div className="mt-5 hidden md:flex">
               <button type="button" onClick={() => setView('checkin')} className="pill-btn text-muted">
                 <HeartPulse size={17} className="text-chart-pink" aria-hidden /> Daily check-in &amp; mood history
               </button>

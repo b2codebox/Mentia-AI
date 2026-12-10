@@ -4,19 +4,20 @@
 
 @layer base {
   :root {
-    /* light theme, sampled from the design image */
-    --canvas: 251 251 249;
-    --surface: 255 255 255;
-    --sidebar: 249 249 247;
-    --hover: 239 239 237;
-    --active: 234 235 234;
-    --track: 238 238 238;
-    --line: 229 229 226;
-    --ink: 17 17 17;
-    --muted: 92 92 92;
-    --subtle: 128 128 128;
-    --brand: 62 122 252;
-    --brand-ink: 37 99 235;
+    /* "calm journal": warm paper, pine green, serif headings */
+    --canvas: 246 241 232;
+    --surface: 255 253 249;
+    --sidebar: 240 233 220;
+    --hover: 238 231 218;
+    --active: 231 222 206;
+    --track: 235 227 213;
+    --line: 224 214 196;
+    --ink: 38 34 28;
+    --muted: 94 85 72;
+    --subtle: 122 112 96;
+    --brand: 36 112 91;
+    --brand-ink: 28 94 76;
+    --shell: 27 51 44;
     --chart-cyan: 34 179 211;
     --chart-pink: 194 71 159;
     --chart-green: 33 157 99;
@@ -24,22 +25,52 @@
   }
 
   .dark {
-    --canvas: 26 26 25;
-    --surface: 38 38 37;
-    --sidebar: 20 20 19;
-    --hover: 46 46 45;
-    --active: 52 52 51;
-    --track: 44 44 43;
-    --line: 62 62 60;
-    --ink: 240 240 238;
-    --muted: 190 190 186;
-    --subtle: 150 150 146;
-    --brand: 77 136 255;
-    --brand-ink: 125 170 255;
+    --canvas: 26 29 27;
+    --surface: 36 40 37;
+    --sidebar: 20 23 21;
+    --hover: 44 50 46;
+    --active: 51 58 53;
+    --track: 42 47 44;
+    --line: 58 65 60;
+    --ink: 238 234 225;
+    --muted: 187 182 170;
+    --subtle: 148 144 133;
+    --brand: 47 135 110;
+    --brand-ink: 128 204 176;
+    --shell: 14 18 16;
     --chart-cyan: 22 162 194;
     --chart-pink: 187 61 147;
     --chart-green: 34 160 102;
     color-scheme: dark;
+  }
+
+  /* The sidebar is its own dark room in both themes. Redefining the tokens here
+     means everything inside it adapts without per-component colour overrides. */
+  .rail {
+    --sidebar: var(--shell);
+    --surface: 40 69 60;
+    --hover: 40 70 61;
+    --active: 52 86 75;
+    --line: 56 84 75;
+    --ink: 241 236 225;
+    --muted: 182 199 190;
+    --subtle: 148 171 160;
+    --brand: 233 196 124;
+    --brand-ink: 233 196 124;
+    color: rgb(var(--ink));
+    color-scheme: dark;
+  }
+
+  .dark .rail {
+    --surface: 33 40 36;
+    --hover: 32 39 35;
+    --active: 42 52 46;
+    --line: 42 51 46;
+  }
+
+  h1,
+  h2 {
+    @apply font-display;
   }
 
   html {
@@ -73,7 +104,7 @@
     @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
   }
   .nav-row {
-    @apply flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-[16px] leading-6 text-ink transition-colors hover:bg-hover;
+    @apply flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] leading-6 text-ink transition-colors hover:bg-hover;
   }
   .menu {
     @apply z-50 min-w-[220px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-fade-in;
@@ -85,7 +116,7 @@
     @apply inline-flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[15px] font-medium text-ink transition-colors hover:bg-hover;
   }
   .primary-btn {
-    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 py-2 text-[15px] font-medium text-canvas transition-opacity hover:opacity-90 disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-brand px-4 py-2 text-[15px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40;
   }
   .card {
     @apply rounded-2xl border border-line bg-surface;

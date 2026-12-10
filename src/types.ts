@@ -73,6 +73,17 @@ export interface AIConfig {
   remember: boolean;
 }
 
+export interface VoiceConfig {
+  enabled: boolean;
+  /** ElevenLabs key. Stored the same way as the model key, never in the settings blob. */
+  apiKey: string;
+  /** Blank = use the first suitable voice on the account. */
+  voiceId: string;
+  /** An ElevenLabs agent. When set, voice mode is a live call with it. */
+  agentId: string;
+  remember: boolean;
+}
+
 /**
  * When the app should prompt a check-in. Stored as local wall-clock time
  * ("HH:MM") because that is what the person picked; the next occurrence is
@@ -89,5 +100,6 @@ export interface Settings {
   customInstructions: string;
   aboutYou: string;
   ai: AIConfig;
+  voice: VoiceConfig;
   schedule: CheckinSchedule;
 }

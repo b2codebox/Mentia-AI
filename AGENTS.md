@@ -25,6 +25,22 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - Gemini, DashScope and OpenRouter all send CORS headers, so a browser can call them directly.
 - Gemini returns errors as a one-element array (`[{error:{message}}]`), not an object; `streamChat` handles both shapes.
 
+## Live voice (ElevenLabs)
+
+- `src/lib/elevenlabs.ts` is the only place that talks to ElevenLabs (STT `scribe_v2`, TTS tries `eleven_v4_turbo`, then `eleven_v3`, then `eleven_multilingual_v2`). `src/lib/recorder.ts` captures one turn and detects when it ends; `src/components/LiveVoice.tsx` runs the loop.
+- Live only when `settings.voice` is enabled with a key; otherwise voice mode stays simulated. Dictation is always simulated.
+- Spoken turns go through the normal `send()`, so mood detection and crisis handling are unchanged. A crisis reply shows `CrisisCard` in the overlay; the card stays until voice mode closes and the conversation keeps listening.
+- The key follows the model key's rules (`voiceKey`: tab-only unless "remember"; never in the settings blob). Privacy copy must say audio goes to ElevenLabs.
+- No hardcoded voice ID: ElevenLabs retires default voices.
+- `VITE_ELEVENLABS_API_KEY` / `VITE_ELEVENLABS_VOICE_ID` in `.env.local` (git-ignored) seed `settings.voice` via `envVoiceConfig()`. The key is baked into `dist/`; never publish such a build.
+- Live captions (`openCaptions`, realtime WebSocket with a single-use token) are display only; the sent message still comes from `transcribe()`.
+- Test: `npm run test:voice`.
+- With `settings.voice.agentId` set (`VITE_ELEVENLABS_AGENT_ID`), voice mode is a live call with an ElevenLabs agent: `openAgent()` in `elevenlabs.ts` (raw WebSocket, no SDK), `src/lib/callAudio.ts` for mic and playback, `src/components/AgentVoice.tsx` for the screen. If the call fails, `VoiceOverlay` falls back to the turn-by-turn `LiveVoice`.
+- The agent writes its own replies, so it bypasses `generate()` and `qwen.ts`. Its LLM, voice and system prompt live in the ElevenLabs dashboard. After any change to `src/prompts/manifest.ts`, paste the new prompt into the agent and publish, or voice drifts from chat.
+- The classifier still runs on every user transcript (`src/lib/spoken.ts`): a crisis shows `CrisisCard` during the call, and `saveCall()` writes the call into the chat with mood and widget when it closes.
+- ElevenLabs stores agent calls on its side; privacy copy must say so.
+- Keep the agent's expressive mode off. Its tags made the voice sound sensual, which is wrong for a teen audience.
+
 ## Mood detection
 
 - All detection lives in `src/lib/lexicon.ts` (tokenise → stem → family match + phrases + clause-aware negation). `src/data/responses.ts` only maps family → reply bank. Do not add `text.includes()` keyword checks back.

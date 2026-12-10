@@ -67,8 +67,8 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
     <div className="w-full">
       <div
         className={cx(
-          'border border-line bg-surface shadow-composer transition-[border-radius]',
-          attachments.length ? 'rounded-[28px] pt-2' : 'rounded-[32px]',
+          'rounded-3xl border border-line bg-surface shadow-composer transition-colors focus-within:border-brand/60',
+          attachments.length > 0 && 'pt-3',
         )}
       >
         {attachments.length > 0 && (
@@ -90,7 +90,27 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
           </ul>
         )}
 
-        <div className="flex items-end gap-1 py-[9px] pl-2 pr-[9px] md:gap-1.5">
+        <label htmlFor="composer-input" className="sr-only">
+          {mode === 'mentia' ? 'Message Mentia AI' : 'Message the assistant'}
+        </label>
+        <textarea
+          id="composer-input"
+          ref={taRef}
+          rows={2}
+          autoFocus={autoFocus}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder={mode === 'mentia' ? 'What’s on your mind?' : 'Write your message…'}
+          className="scroll-thin block max-h-[200px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[16px] leading-6 text-ink outline-none placeholder:text-subtle"
+        />
+
+        <div className="flex items-center gap-1 px-2.5 pb-2.5">
           <button
             ref={plusRef}
             type="button"
@@ -151,26 +171,6 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <CircleDashed size={20} aria-hidden />
           </button>
 
-          <label htmlFor="composer-input" className="sr-only">
-            {mode === 'mentia' ? 'Message Mentia AI' : 'Message the assistant'}
-          </label>
-          <textarea
-            id="composer-input"
-            ref={taRef}
-            rows={1}
-            autoFocus={autoFocus}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            placeholder={mode === 'mentia' ? 'Ask Mentia AI' : 'Ask the assistant'}
-            className="scroll-thin max-h-[200px] min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-[17px] leading-6 text-ink outline-none placeholder:text-subtle"
-          />
-
           <button
             type="button"
             onClick={() => setThink(!think)}
@@ -185,7 +185,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <span className="hidden sm:inline">Think</span>
           </button>
 
-          <button type="button" className="icon-btn text-ink" onClick={() => setVoiceOpen('dictate')} aria-label="Dictate">
+          <button type="button" className="icon-btn ml-auto text-ink" onClick={() => setVoiceOpen('dictate')} aria-label="Dictate">
             <Mic size={20} aria-hidden />
           </button>
 
@@ -193,7 +193,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <button
               type="button"
               onClick={stop}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-canvas"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-canvas"
               aria-label="Stop generating"
             >
               <Square size={14} fill="currentColor" aria-hidden />
@@ -202,19 +202,19 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <button
               type="button"
               onClick={submit}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-transform hover:scale-105"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Send message"
             >
-              <ArrowUp size={20} strokeWidth={2.5} aria-hidden />
+              <ArrowUp size={18} strokeWidth={2.5} aria-hidden /> Send
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setVoiceOpen('voice')}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-transform hover:scale-105"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Start voice mode"
             >
-              <AudioLines size={19} aria-hidden />
+              <AudioLines size={18} aria-hidden /> Talk
             </button>
           )}
         </div>

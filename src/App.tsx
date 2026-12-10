@@ -78,7 +78,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-canvas text-ink">
+    <div className="flex h-dvh w-full overflow-hidden bg-canvas text-ink lg:bg-shell">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
@@ -87,7 +87,7 @@ export default function App() {
       </div>
       <Drawer />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:my-2 lg:mr-2 lg:rounded-[28px]">
         <TopBar />
         <main id="main" className="min-h-0 flex-1">
           {page}

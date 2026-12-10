@@ -492,6 +492,20 @@ You don't have to dress it up for me. What happened today?`,
 What's the story behind it?`,
 ];
 
+/** A hello or a mic check gets a hello back, not support nobody asked for. */
+const SMALL_TALK_REPLIES = [
+  `Hi! Yes, I'm here. How's your day going?`,
+  `Hey, good to hear from you. What's up?`,
+  `I'm with you. How are you doing today?`,
+];
+const SMALL_TALK_PHRASES =
+  /\b(hi+|hello|hey|yo|there|mentia|good (morning|afternoon|evening)|(can|do) you hear me|are you there|is (this|it) (working|on)|testing|how are you( doing)?( today)?|whats up)\b/g;
+/** True only when the whole message is greeting or mic check, with nothing else in it. */
+const isSmallTalk = (text: string) => {
+  const t = text.toLowerCase().replace(/['’]/g, '');
+  return /[a-z]/.test(t) && !/[a-z0-9]/.test(t.replace(SMALL_TALK_PHRASES, ''));
+};
+
 /** Emotion label -> bank key, for carrying the thread across a short reply. */
 const EMOTION_TO_CATEGORY = Object.fromEntries(
   Object.entries(MOOD_BANK).map(([cat, entry]) => [entry.emotion, cat as MoodCategory]),
@@ -504,6 +518,11 @@ export function mentiaReply(
   const t = ` ${text.toLowerCase()} `;
   const analysis = analyse(t);
   let cat = FAMILY_TO_CATEGORY[analysis.family] ?? 'default';
+
+  if (cat === 'default' && !analysis.crisis && !opts.resume && isSmallTalk(text)) {
+    const variant = (opts.prior?.length ?? 0) % SMALL_TALK_REPLIES.length;
+    return { content: SMALL_TALK_REPLIES[variant], variant, emotion: { label: 'Reflective', intensity: 'low' } };
+  }
 
   // "it has been weeks now" has no keywords of its own. In a conversation that
   // is clearly about sadness, answering it from the neutral bank loses the

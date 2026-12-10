@@ -36,7 +36,7 @@ export function ModelPicker() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={live ? `Model: ${settings.ai.model}, live backend. Change model` : `Model: ${current.label}. Change model`}
-        className="inline-flex min-w-0 items-center gap-1 rounded-xl px-3 py-2 text-[17px] font-medium text-ink hover:bg-hover"
+        className="inline-flex min-w-0 items-center gap-1 rounded-full px-3 py-1.5 text-[14px] font-medium text-muted hover:bg-hover hover:text-ink"
       >
         <span className="truncate">{live ? settings.ai.model : current.label}</span>
         {live && <Zap size={15} className="shrink-0 text-chart-green" aria-hidden />}

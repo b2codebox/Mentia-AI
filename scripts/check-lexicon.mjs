@@ -262,6 +262,12 @@ check(
 check('calm down is not sadness', analyse('take a breath and calm down').family !== 'sadness');
 check('feel a bit down is still sadness', analyse('i feel a bit down').family === 'sadness');
 
+// --- greetings are not feelings -----------------------------------------------
+check('"hear" is not "heartbroken"', analyse('Hello, can you hear me?').family === 'reflective');
+check('a mic check gets a hello back', /I'm here/.test(mentiaReply('Hello, can you hear me?').content), mentiaReply('Hello, can you hear me?').content);
+check('a greeting with a feeling is still answered as the feeling', !/How's your day/.test(mentiaReply('hi, I feel really sad').content));
+check('a greeting never hides a crisis', mentiaReply('hello, can you hear me? i want to kill myself').widget === 'crisis');
+
 // --- Chat/Work -> Mentia AI handoff pill -------------------------------------
 const handoffFamilies = Object.keys(HANDOFFS);
 

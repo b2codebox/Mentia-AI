@@ -13,19 +13,16 @@ export function TopBar() {
   return (
     <>
       {/* desktop / tablet */}
-      <header className="relative hidden h-[72px] shrink-0 items-center justify-between px-3 md:flex">
-        <div className="flex min-w-0 items-center gap-1">
+      <header className="hidden h-[68px] shrink-0 items-center justify-between gap-3 px-4 md:flex">
+        <div className="flex items-center gap-2">
           <button type="button" className="icon-btn lg:hidden" onClick={() => setDrawerOpen(true)} aria-label="Open sidebar">
             <Menu size={20} aria-hidden />
           </button>
-          <ModelPicker />
-        </div>
-
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <ModeTabs />
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <ModelPicker />
           <button
             type="button"
             onClick={() => openSettings('ai')}

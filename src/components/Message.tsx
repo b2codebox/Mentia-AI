@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Check, Copy, FileText, Image as ImageIcon, Pencil, RefreshCw, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Camera, Check, Copy, FileText, Image as ImageIcon, MessageSquare, Pencil, RefreshCw, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { SAFETY_NOTE } from '../config';
 import { followUpFor, handoffFor, handoffOpener } from '../data/followUps';
 import { analyse } from '../lib/lexicon';
@@ -123,7 +123,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
           </form>
         ) : (
           message.content && (
-            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl bg-active px-5 py-2.5 text-[16px] leading-7 md:max-w-[70%]">
+            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[16px] leading-7 text-white md:max-w-[70%]">
               {message.content}
             </div>
           )
@@ -152,7 +152,11 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
   }
 
   return (
-    <div className="min-w-0">
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-brand-ink sm:inline-flex" aria-hidden>
+        {showEmotion ? <MentiaMark size={18} /> : <MessageSquare size={15} />}
+      </span>
+      <div className="min-w-0 flex-1">
       <Markdown source={message.content} />
       {streaming && <span className="ml-0.5 inline-block h-4 w-2 animate-dot-pulse rounded-sm bg-ink align-[-2px]" aria-hidden />}
       {message.stopped && <p className="mt-2 text-[14px] italic text-muted">Response stopped</p>}
@@ -250,6 +254,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

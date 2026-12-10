@@ -1,57 +1,42 @@
-import { Globe, Image as ImageIcon, ListChecks, NotebookPen, PenLine, Table2 } from 'lucide-react';
+import { Compass, Globe, Image as ImageIcon, ListChecks, MessageCircle, NotebookPen, PenLine, Table2, Wind } from 'lucide-react';
 import { SUGGESTIONS } from '../data/suggestions';
 import { cx } from '../lib/utils';
 import type { Mode } from '../types';
 
 const GRADIENTS = ['bg-card-1', 'bg-card-2', 'bg-card-3'];
-// Mobile heights follow the phone mock-up: the middle card is shorter.
-const MOBILE_H = ['min-h-[86px]', 'min-h-[64px]', 'min-h-[86px]'];
 
-const PLAIN_ICONS = {
+const ICONS = {
+  mentia: [MessageCircle, Wind, Compass],
   chat: [ImageIcon, PenLine, Globe],
   work: [NotebookPen, ListChecks, Table2],
 } as const;
 
-/** Mentia AI: pastel gradient cards. Chat and Work: plain, colourless rows. */
+/** Three tiles: a row each on phones, side by side on wider screens. Mentia AI's icons are pastel. */
 export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: string) => void }) {
-  if (mode !== 'mentia') {
-    const icons = PLAIN_ICONS[mode];
-    return (
-      <ul className="flex flex-col gap-1" aria-label="Suggestions">
-        {SUGGESTIONS[mode].map((s, i) => {
-          const Icon = icons[i];
-          return (
-            <li key={s}>
-              <button
-                type="button"
-                onClick={() => onPick(s)}
-                className="flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left text-[17px] text-muted transition-colors hover:bg-hover hover:text-ink"
-              >
-                <Icon size={20} aria-hidden /> {s}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    );
-  }
   return (
     <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-3" aria-label="Suggestions">
-      {SUGGESTIONS[mode].map((s, i) => (
-        <li key={s}>
-          <button
-            type="button"
-            onClick={() => onPick(s)}
-            className={cx(
-              'flex h-full w-full items-center justify-center rounded-2xl px-5 py-3 text-center text-[17px] leading-snug text-onpastel shadow-card transition-transform hover:-translate-y-0.5 md:min-h-[112px] md:px-4 md:text-[18px]',
-              GRADIENTS[i],
-              MOBILE_H[i],
-            )}
-          >
-            <span className="max-w-[22ch] text-balance">{s}</span>
-          </button>
-        </li>
-      ))}
+      {SUGGESTIONS[mode].map((s, i) => {
+        const Icon = ICONS[mode][i];
+        return (
+          <li key={s}>
+            <button
+              type="button"
+              onClick={() => onPick(s)}
+              className="flex h-full w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left text-[15px] leading-snug text-ink transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-card md:min-h-[124px] md:flex-col md:items-start md:justify-between md:p-4"
+            >
+              <span
+                className={cx(
+                  'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                  mode === 'mentia' ? cx(GRADIENTS[i], 'text-onpastel') : 'bg-brand/10 text-brand-ink',
+                )}
+              >
+                <Icon size={18} aria-hidden />
+              </span>
+              <span className="text-balance">{s}</span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }

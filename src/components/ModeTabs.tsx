@@ -45,12 +45,12 @@ export function ModeTabs({ fullWidth = false }: { fullWidth?: boolean }) {
           <span
             className={cx(
               'flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-medium transition-colors',
-              fullWidth ? 'h-11 px-3 text-[17px]' : 'h-[46px] px-4 text-[18px] xl:px-8',
+              fullWidth ? 'h-10 px-3 text-[15px]' : 'h-9 px-4 text-[15px] lg:px-5',
               active ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink',
             )}
           >
             {t.id === 'work' && <Sparkle size={15} aria-hidden />}
-            {isMentia && <MentiaMark size={20} />}
+            {isMentia && <MentiaMark size={17} />}
             {t.label}
           </span>
         );

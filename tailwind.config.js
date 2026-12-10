@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 
-// Colors were sampled from the design image (Gemini_Generated_Image_qaoozwqaoozwqaoo.jpeg).
+// Pastels were sampled from the original design image; they now mark Mentia AI only.
 // Theme-dependent tokens resolve through CSS variables in src/index.css so dark mode can swap them.
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
@@ -12,7 +12,8 @@ export default {
       colors: {
         canvas: v('canvas'), // main area background  (#FBFBF9 sampled)
         surface: v('surface'), // cards, composer, pills (#FFFFFF)
-        sidebar: v('sidebar'), // sidebar background    (#FBFAF9 sampled)
+        sidebar: v('sidebar'), // sidebar background
+        shell: v('shell'), // frame around the main panel
         hover: v('hover'), // row hover
         active: v('active'), // active row             (#EAEBEA sampled)
         track: v('track'), // segmented tab track    (#EEEEEE sampled)
@@ -33,7 +34,7 @@ export default {
           mint: '#B7F2CE',
           cream: '#FBF8F3', // page backdrop corner sample
         },
-        avatar: '#E476B9',
+        avatar: '#B8663A',
         // Chart series: hues from the image, deepened until scripts/validate_palette passed
         chart: {
           cyan: v('chart-cyan'),
@@ -55,6 +56,7 @@ export default {
           'Arial',
           'sans-serif',
         ],
+        display: ['"Sitka Display"', '"Sitka Text"', '"Iowan Old Style"', '"Palatino Linotype"', 'Palatino', 'Georgia', 'serif'],
         mono: ['ui-monospace', '"Cascadia Code"', 'Menlo', 'Consolas', 'monospace'],
       },
       fontSize: {
