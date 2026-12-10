@@ -1,0 +1,26 @@
+/// <reference types="vite/client" />
+
+interface ImportMetaEnv {
+  /**
+   * Optional demo shortcut: seed the live model at build time so nobody has to
+   * type a key in front of a jury. Set in your shell or a local .env, never in
+   * the repo:
+   *
+   *   VITE_AI_API_KEY=your-gemini-key npm run build
+   *
+   * Defaults to Gemini's OpenAI-compatible endpoint. Anything VITE_* is compiled
+   * into the bundle and is therefore readable by anyone who loads the page. Use
+   * a throwaway key, and do not publish a build made this way.
+   */
+  readonly VITE_AI_API_KEY?: string;
+  readonly VITE_AI_BASE_URL?: string;
+  readonly VITE_AI_MODEL?: string;
+  /** Earlier Qwen-only names, still honoured by envAIConfig(). */
+  readonly VITE_QWEN_API_KEY?: string;
+  readonly VITE_QWEN_BASE_URL?: string;
+  readonly VITE_QWEN_MODEL?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

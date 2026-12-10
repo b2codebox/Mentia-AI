@@ -132,6 +132,66 @@
   @apply rounded-md bg-hover px-1.5 py-0.5 font-mono text-[0.9em];
 }
 
+/* Breathing disc. The duration comes from --breath-ms (set inline per phase), so
+   the global reduced-motion clamp below can be relaxed for this one element when
+   the person explicitly asks to see the animation. */
+.breath-move {
+  transition: transform var(--breath-ms, 4s) ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .breath-move {
+    transition-duration: var(--breath-ms, 4s) !important;
+  }
+}
+
+/* "Get support now" flashes the crisis card so the jump is visible even when the
+   card is already on screen. Colour is a red-tinted ring, not a fill, so nothing
+   obscures the emergency numbers. */
+.support-flash {
+  animation: support-flash 1.5s ease-out;
+}
+
+@keyframes support-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(220 38 38 / 0);
+  }
+  15% {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 0);
+  }
+}
+
+/* Mentia AI's ring: the conic gradient's angle is a registered custom property,
+   so it can be animated and the glow travels around the shape. Browsers without
+   @property fall back to the static 200deg ring the design already had. */
+@property --glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 200deg;
+}
+
+.mentia-glow {
+  background-image: conic-gradient(
+    from var(--glow-angle, 200deg),
+    #feec8b,
+    #b7f2ce,
+    #bbf1f8,
+    #e5cefb,
+    #fcb5eb,
+    #feec8b
+  );
+  animation: glow-turn 9s linear infinite;
+}
+
+@keyframes glow-turn {
+  to {
+    --glow-angle: 560deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

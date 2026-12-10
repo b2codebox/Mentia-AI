@@ -20,7 +20,7 @@ export interface Emotion {
   intensity: Intensity;
 }
 
-export type Widget = 'breathing' | 'checkin';
+export type Widget = 'breathing' | 'checkin' | 'crisis';
 
 export interface Attachment {
   id: string;
@@ -38,6 +38,14 @@ export interface Message {
   feedback?: 'up' | 'down';
   /** index of the canned variant used, so "regenerate" can pick a different one */
   variant?: number;
+  /** True when the reply came from the escalated pool (same feeling came back). */
+  escalated?: boolean;
+  /**
+   * Set when the message was copied into a new chat by the Chat/Work -> Mentia
+   * handoff. It is shown in the new thread, but treated as read-only history:
+   * no regenerate, no feedback, no second offer.
+   */
+  carriedFrom?: 'chat' | 'work';
   stopped?: boolean;
 }
 
@@ -65,9 +73,19 @@ export interface MoodEntry {
   level: number;
 }
 
+export interface AIConfig {
+  enabled: boolean;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  /** Keep the key in localStorage so a reload does not forget it. Off = tab only. */
+  remember: boolean;
+}
+
 export interface Settings {
   theme: 'light' | 'dark';
   language: string;
   customInstructions: string;
   aboutYou: string;
+  ai: AIConfig;
 }

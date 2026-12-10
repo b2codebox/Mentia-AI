@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="qwen-client" tests="19" failures="0">
+  <testcase name="parses a content delta"></testcase>
+  <testcase name="ignores the [DONE] sentinel"></testcase>
+  <testcase name="ignores SSE comments"></testcase>
+  <testcase name="ignores an empty delta"></testcase>
+  <testcase name="survives malformed JSON"></testcase>
+  <testcase name="assembles tokens split across chunks"></testcase>
+  <testcase name="reports tokens incrementally"></testcase>
+  <testcase name="surfaces the provider error message"></testcase>
+  <testcase name="parses array-shaped (Gemini) errors"></testcase>
+  <testcase name="adds an actionable hint on 400"></testcase>
+  <testcase name="detects a retired model name"></testcase>
+  <testcase name="keeps long provider errors readable"></testcase>
+  <testcase name="explains blocked/CORS requests"></testcase>
+  <testcase name="treats an empty stream as an error"></testcase>
+  <testcase name="requires a key before going live"></testcase>
+  <testcase name="ready once enabled with key, url and model"></testcase>
+  <testcase name="system prompt comes first"></testcase>
+  <testcase name="trims history to the last 8 turns"></testcase>
+  <testcase name="keeps the most recent turn"></testcase>
+</testsuite>

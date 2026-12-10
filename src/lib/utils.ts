@@ -4,11 +4,32 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 
 export const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
+/**
+ * Retention policy for on-device history: keep the newest 50 chats, and drop
+ * anything untouched for 30 days. Temporary chats are never stored, so they
+ * never reach this function.
+ */
+export const MAX_CHATS = 50;
+export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function pruneChats<T extends { updatedAt: number }>(chats: T[], now = Date.now()): T[] {
+  const fresh = chats.filter((c) => now - c.updatedAt < MAX_AGE_MS);
+  return fresh.length > MAX_CHATS
+    ? [...fresh].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CHATS)
+    : fresh;
+}
+
 export function todayISO(d = new Date()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+/** Chat title from the first thing said, so Recents stays readable. */
+export const titleFrom = (text: string) => {
+  const t = text.trim().replace(/\s+/g, ' ');
+  return t.length > 38 ? t.slice(0, 36) + '…' : t || 'New chat';
+};
 
 export function usePrefersReducedMotion(): boolean {
   const query = '(prefers-reduced-motion: reduce)';

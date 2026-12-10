@@ -1,12 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_MODEL, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
-import { genericReply, mentiaReply, type CannedReply } from './data/responses';
+import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
+import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
+import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, type HistoryMessage } from './lib/qwen';
 import { SEED_CHATS } from './data/seedChats';
-import { load, save } from './lib/storage';
-import { todayISO, uid } from './lib/utils';
+import type { HandoffPayload } from './data/followUps';
+import { buildHandoffChat } from './lib/handoff';
+import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
+import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
+import { createOneShot } from './lib/oneShot';
 
-export type SettingsTab = 'general' | 'personalization' | 'data';
+export type SettingsTab = 'general' | 'personalization' | 'ai' | 'data';
 
 interface Toast {
   id: number;
@@ -49,6 +53,7 @@ interface Store {
   archiveChat: (id: string) => void;
   deleteChat: (id: string) => void;
   clearChats: () => void;
+  deleteEverything: () => void;
   addProject: () => void;
   checkIn: (level: number) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -62,6 +67,8 @@ interface Store {
   setDrawerOpen: (v: boolean) => void;
   consumeDictation: () => string | null;
   setDictation: (t: string | null) => void;
+  /** Cross-mode handoff: Chat/Work -> Mentia AI, with an editable opener. */
+  handoffToMentia: (payload: HandoffPayload) => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -72,20 +79,57 @@ export const useStore = () => {
   return s;
 };
 
-const DEFAULT_SETTINGS: Settings = { theme: 'light', language: 'English', customInstructions: '', aboutYou: '' };
+/** Bump when SEED_CHATS gains conversations, so existing devices merge them in. */
+export const SEED_VERSION = 2;
 
-const titleFrom = (text: string) => {
-  const t = text.trim().replace(/\s+/g, ' ');
-  return t.length > 38 ? t.slice(0, 36) + '…' : t || 'New chat';
+const DEFAULT_SETTINGS: Settings = {
+  theme: 'light',
+  language: 'English',
+  customInstructions: '',
+  aboutYou: '',
+  ai: DEFAULT_AI,
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [chats, setChats] = useState<Chat[]>(() => load('chats', SEED_CHATS));
+  const [chats, setChats] = useState<Chat[]>(() => {
+    const stored = load<Chat[]>('chats', SEED_CHATS);
+    // Demo content ships with the build. When new example chats are added,
+    // merge in the ones this device has not seen instead of resetting, so a
+    // returning demo keeps its own conversations.
+    const seen = load<number>('seedVersion', 0);
+    const merged =
+      seen >= SEED_VERSION ? stored : [...SEED_CHATS.filter((s) => !stored.some((c) => c.id === s.id)), ...stored];
+    return pruneChats(merged);
+  });
+
+  useEffect(() => save('seedVersion', SEED_VERSION), []);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [mode, setModeState] = useState<Mode>(() => load('mode', 'chat'));
-  const [model, setModel] = useState<ModelId>(() => load('model', DEFAULT_MODEL));
+  const [model, setModel] = useState<ModelId>(() => {
+    // A returning visitor may have picked a demo style that no longer exists.
+    const stored = load<string>('model', DEFAULT_MODEL);
+    return (isKnownModel(stored) ? stored : DEFAULT_MODEL) as ModelId;
+  });
   const [view, setViewState] = useState<View>('chat');
-  const [settings, setSettings] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load('settings', {}) }));
+  const [settings, setSettings] = useState<Settings>(() => {
+    const saved = load<Partial<Settings>>('settings', {});
+    // `ai` was added later, so merge it field by field for returning visitors.
+    // The key is deliberately not read from localStorage: it lives in sessionStorage.
+    // A build made with VITE_AI_API_KEY starts live. A key the user chose to
+    // remember (localStorage) or typed in this tab (sessionStorage) wins.
+    const seeded = envAIConfig();
+    const remembered = load<string>('aiKey', '');
+    const ai = { ...DEFAULT_AI, ...(saved.ai ?? {}), ...seeded };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      ai: {
+        ...ai,
+        apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
+        remember: !!remembered && !loadSession('aiKey'),
+      },
+    };
+  });
   const [moods, setMoods] = useState<MoodEntry[]>(() => load('moods', []));
   const [projects, setProjects] = useState<Project[]>(() => load('projects', []));
   const [temporary, setTemporaryState] = useState(false);
@@ -98,14 +142,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [voiceOpen, setVoiceOpen] = useState<'voice' | 'dictate' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => load('sidebarCollapsed', false));
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [dictation, setDictation] = useState<string | null>(null);
+  // One pending dictation/handoff insert. The slot is the source of truth for
+  // "already consumed": React state alone would let two effect runs (StrictMode
+  // mounts twice) both read the same value and paste it twice.
+  const [dictation, setDictationState] = useState<string | null>(null);
+  const dictationSlot = useRef(createOneShot<string>());
+  const setDictation = useCallback((t: string | null) => {
+    dictationSlot.current.set(t);
+    setDictationState(t);
+  }, []);
 
   const timer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
 
   // ---- persistence -------------------------------------------------------
-  useEffect(() => save('chats', chats.filter((c) => !c.temporary)), [chats]);
-  useEffect(() => save('settings', settings), [settings]);
+  useEffect(() => save('chats', pruneChats(chats.filter((c) => !c.temporary))), [chats]);
+  useEffect(() => {
+    // The key never goes into the settings blob. It lives either in
+    // localStorage (opted in with "remember") or sessionStorage (tab only).
+    save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' } });
+    const key = settings.ai.apiKey;
+    if (settings.ai.remember && key) {
+      save('aiKey', key);
+      removeSession('aiKey');
+    } else {
+      saveSession('aiKey', key);
+      remove('aiKey');
+    }
+  }, [settings]);
   useEffect(() => save('moods', moods), [moods]);
   useEffect(() => save('projects', projects), [projects]);
   useEffect(() => save('mode', mode), [mode]);
@@ -116,7 +180,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
   }, [settings.theme]);
 
-  useEffect(() => () => clearTimer(), []);
+  useEffect(
+    () => () => {
+      clearTimer();
+      abortRef.current?.abort();
+    },
+    [],
+  );
 
   const activeChat = useMemo(() => chats.find((c) => c.id === activeChatId) ?? null, [chats, activeChatId]);
 
@@ -141,52 +211,155 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const patchMessage = (chatId: string, msgId: string, patch: Partial<Message>) =>
     patchChat(chatId, (c) => ({ ...c, messages: c.messages.map((m) => (m.id === msgId ? { ...m, ...patch } : m)) }));
 
-  /** Streams a canned reply word by word into a new assistant message. */
-  const generate = (chat: Pick<Chat, 'id' | 'mode' | 'model'>, userText: string, avoidVariant?: number) => {
+  const abortRef = useRef<AbortController | null>(null);
+
+  /** Appends an empty assistant message so streaming can fill it in. */
+  const beginReply = (chatId: string, reply: CannedReply) => {
+    const msgId = uid();
+    patchChat(chatId, (c) => ({
+      ...c,
+      updatedAt: Date.now(),
+      messages: [...c.messages, { id: msgId, role: 'assistant', content: '', emotion: reply.emotion, variant: reply.variant, escalated: reply.escalated }],
+    }));
+    setStreamingId(msgId);
+    return msgId;
+  };
+
+  /** Replays the canned reply word by word. Used by default and as the fallback. */
+  const streamCanned = (chatId: string, reply: CannedReply) => {
+    const tokens = reply.content.match(/\s*\S+/g) ?? [reply.content];
+    const msgId = beginReply(chatId, reply);
+    let i = 0;
+    let acc = '';
+    timer.current = window.setInterval(() => {
+      // a few words per tick for long replies so the demo never drags
+      const step = tokens.length > 120 ? 3 : tokens.length > 60 ? 2 : 1;
+      for (let k = 0; k < step && i < tokens.length; k++) acc += tokens[i++];
+      if (i >= tokens.length) {
+        clearTimer();
+        patchMessage(chatId, msgId, { content: acc, widget: reply.widget });
+        setStreamingId(null);
+      } else {
+        patchMessage(chatId, msgId, { content: acc });
+      }
+    }, STREAM_WORD_MS);
+  };
+
+  /**
+   * Streams a reply. With a live model configured, the prose comes from the API;
+   * the emotion chip, widget and safety note stay deterministic. Any failure
+   * falls back to the canned reply so the prototype never dead-ends.
+   */
+  const generate = (
+    chat: Pick<Chat, 'id' | 'mode' | 'model' | 'messages'>,
+    userText: string,
+    history: HistoryMessage[],
+    prior?: PriorReply[],
+  ) => {
     clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
+
+    // Prior replies let the canned bank rotate instead of repeating itself,
+    // and escalate when the same feeling comes back.
+    const seen =
+      prior ??
+      chat.messages
+        // Carried messages came from Chat/Work, not from this conversation's
+        // reply bank: counting them would make the first Mentia reply claim
+        // they are repeating themselves.
+        .filter((m) => m.role === 'assistant' && !m.carriedFrom)
+        .map((m) => ({ label: m.emotion?.label, variant: m.variant, escalated: m.escalated }));
+
+    // A carried chat whose first Mentia reply has not happened yet: they have
+    // already been given tips on the other side, so the reply must not greet
+    // them again.
+    const resume = chat.messages.some((m) => m.carriedFrom) && !chat.messages.some((m) => m.role === 'assistant' && !m.carriedFrom);
+
     let reply: CannedReply;
     if (chat.mode === 'mentia') {
-      reply = mentiaReply(userText, { fast: chat.model === 'mentia-fast', avoidVariant });
+      reply = mentiaReply(userText, { prior: seen, resume });
     } else {
-      reply = genericReply(chat.mode, userText, avoidVariant);
+      reply = genericReply(chat.mode, userText, seen.length % 2);
     }
-    const msgId = uid();
-    const tokens = reply.content.match(/\s*\S+/g) ?? [reply.content];
 
-    const start = () => {
-      setThinking(false);
-      patchChat(chat.id, (c) => ({
-        ...c,
-        updatedAt: Date.now(),
-        messages: [
-          ...c.messages,
-          { id: msgId, role: 'assistant', content: '', emotion: reply.emotion, variant: reply.variant },
-        ],
-      }));
-      setStreamingId(msgId);
-      let i = 0;
-      let acc = '';
-      timer.current = window.setInterval(() => {
-        // a few words per tick for long replies so the demo never drags
-        const step = tokens.length > 120 ? 3 : tokens.length > 60 ? 2 : 1;
-        for (let k = 0; k < step && i < tokens.length; k++) acc += tokens[i++];
-        if (i >= tokens.length) {
-          clearTimer();
-          patchMessage(chat.id, msgId, { content: acc, widget: reply.widget });
-          setStreamingId(null);
-        } else {
-          patchMessage(chat.id, msgId, { content: acc });
+    if (!aiReady(settings.ai)) {
+      if (think) {
+        setThinking(true);
+        setStreamingId('pending');
+        timer.current = window.setTimeout(() => {
+          setThinking(false);
+          streamCanned(chat.id, reply);
+        }, THINK_MS);
+      } else {
+        streamCanned(chat.id, reply);
+      }
+      return;
+    }
+
+    // ---- live path -------------------------------------------------------
+    setThinking(true);
+    const msgId = beginReply(chat.id, reply);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    let acc = '';
+    let firstToken = true;
+    let stalled = false;
+
+    // If the provider never answers, give up and use the canned reply.
+    const stall = window.setTimeout(() => {
+      stalled = true;
+      ctrl.abort();
+    }, 20000);
+
+    streamChat(
+      settings.ai,
+      buildMessages(chat.mode, history),
+      (token) => {
+        if (firstToken) {
+          firstToken = false;
+          window.clearTimeout(stall);
+          setThinking(false);
         }
-      }, STREAM_WORD_MS);
-    };
-
-    if (think) {
-      setThinking(true);
-      setStreamingId('pending');
-      timer.current = window.setTimeout(start, THINK_MS);
-    } else {
-      start();
-    }
+        acc += token;
+        patchMessage(chat.id, msgId, { content: acc });
+      },
+      ctrl.signal,
+    )
+      .then((full) => {
+        window.clearTimeout(stall);
+        abortRef.current = null;
+        setThinking(false);
+        setStreamingId(null);
+        patchMessage(chat.id, msgId, { content: full, widget: reply.widget });
+      })
+      .catch((err: unknown) => {
+        window.clearTimeout(stall);
+        if (ctrl.signal.aborted && !stalled) {
+          // The user pressed Stop: keep whatever arrived, add nothing else.
+          abortRef.current = null;
+          setThinking(false);
+          setStreamingId(null);
+          if (!acc.trim()) {
+            setChats((cs) => cs.map((c) => (c.id === chat.id ? { ...c, messages: c.messages.filter((m) => m.id !== msgId) } : c)));
+          }
+          return;
+        }
+        abortRef.current = null;
+        setThinking(false);
+        const message = stalled ? 'The model took too long to answer.' : err instanceof Error ? err.message : 'Unknown error';
+        if (acc.trim()) {
+          // partial answer: keep it rather than lose the text
+          patchMessage(chat.id, msgId, { content: acc, widget: reply.widget, stopped: true });
+          setStreamingId(null);
+          showToast('Live reply was cut short');
+          return;
+        }
+        // nothing arrived: drop the placeholder and replay the demo reply
+        setChats((cs) => cs.map((c) => (c.id === chat.id ? { ...c, messages: c.messages.filter((m) => m.id !== msgId) } : c)));
+        streamCanned(chat.id, reply);
+        showToast(`Live model unavailable — using demo replies. ${message}`);
+      });
   };
 
   // ---- actions -------------------------------------------------------------
@@ -197,6 +370,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const newChat = useCallback(() => {
     clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
     setStreamingId(null);
     setThinking(false);
     setActiveChatId(null);
@@ -207,14 +382,45 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setMode = useCallback(
     (m: Mode) => {
       setModeState(m);
-      setModel((cur) => (m === 'mentia' ? (isMentiaModel(cur) ? cur : 'mentia-1') : isMentiaModel(cur) ? 'gpt-5' : cur));
+      setModel((cur) => (m === 'mentia' ? (isMentiaModel(cur) ? cur : 'mentia-1') : isMentiaModel(cur) ? 'standard' : cur));
       newChat();
     },
     [newChat],
   );
 
+  /**
+   * Moves the person from Chat/Work into Mentia AI, bringing the exchange that
+   * caused the offer with it. An empty Mentia chat loses the point: the whole
+   * reason they tapped was "this answer did not deal with my exam". The carried
+   * messages are read-only history in the new thread and are sent to the model
+   * as real context; the opener sits in the composer, so nothing is sent on
+   * their behalf.
+   */
+  const handoffToMentia = useCallback(
+    ({ opener, from, exchange }: HandoffPayload) => {
+      clearTimer();
+      abortRef.current?.abort();
+      abortRef.current = null;
+      setStreamingId(null);
+      setThinking(false);
+
+      const chat = buildHandoffChat({ opener, from, exchange }, { temporary });
+      setChats((cs) => [chat, ...cs]);
+      setActiveChatId(chat.id);
+      setModeState('mentia');
+      setModel('mentia-1');
+      setViewState('chat');
+      setDrawerOpen(false);
+      setDictation(opener);
+      showToast('Opened in Mentia AI with your conversation — nothing is sent until you press send');
+    },
+    [setDictation, showToast, temporary],
+  );
+
   const openChat = (id: string) => {
     clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
     setStreamingId(null);
     setThinking(false);
     setActiveChatId(id);
@@ -244,14 +450,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setChats((cs) => [created, ...cs]);
       setActiveChatId(created.id);
       setViewState('chat');
+      generate(created, trimmed || 'attachment', [{ role: 'user', content: trimmed || 'attachment' }]);
     } else {
+      const history: HistoryMessage[] = [
+        ...chat.messages.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user' as const, content: trimmed || 'attachment' },
+      ];
       patchChat(chat.id, (c) => ({ ...c, messages: [...c.messages, userMsg], updatedAt: Date.now() }));
+      generate(chat, trimmed || 'attachment', history);
     }
-    generate(chat, trimmed || 'attachment');
   };
 
   const stop = () => {
     clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
     setThinking(false);
     if (activeChat && streamingId && streamingId !== 'pending') {
       patchMessage(activeChat.id, streamingId, { stopped: true });
@@ -263,21 +476,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!activeChat || streamingId) return;
     const idx = activeChat.messages.findIndex((m) => m.id === messageId);
     if (idx < 1) return;
-    const prevUser = [...activeChat.messages.slice(0, idx)].reverse().find((m) => m.role === 'user');
+    const before = activeChat.messages.slice(0, idx);
+    const prevUser = [...before].reverse().find((m) => m.role === 'user');
     const old = activeChat.messages[idx];
     patchChat(activeChat.id, (c) => ({ ...c, messages: c.messages.slice(0, idx) }));
-    generate(activeChat, prevUser?.content ?? '', old.variant ?? 0);
+    generate(
+      activeChat,
+      prevUser?.content ?? '',
+      before.map((m) => ({ role: m.role, content: m.content })),
+      // include the reply being replaced, so regenerate cannot land on it again
+      [...before.filter((m) => m.role === 'assistant'), old].map((m) => ({
+        label: m.emotion?.label,
+        variant: m.variant,
+        escalated: m.escalated,
+      })),
+    );
   };
 
   const editMessage = (messageId: string, text: string) => {
     if (!activeChat || streamingId) return;
     const idx = activeChat.messages.findIndex((m) => m.id === messageId);
     if (idx < 0 || !text.trim()) return;
+    const before = activeChat.messages.slice(0, idx);
     patchChat(activeChat.id, (c) => ({
       ...c,
-      messages: [...c.messages.slice(0, idx), { ...c.messages[idx], content: text.trim() }],
+      messages: [...before, { ...c.messages[idx], content: text.trim() }],
     }));
-    generate(activeChat, text.trim());
+    generate(activeChat, text.trim(), [...before.map((m) => ({ role: m.role, content: m.content })), { role: 'user', content: text.trim() }]);
   };
 
   const setFeedback = (messageId: string, fb: 'up' | 'down') => {
@@ -305,9 +530,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearChats = () => {
     clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
     setChats([]);
+    setMoods([]);
     newChat();
-    showToast('All chats cleared');
+    showToast('Chats and mood history cleared');
+  };
+
+  /**
+   * The single "delete everything" action: chats, mood check-ins, projects,
+   * settings and the session API key. Writes through even if storage is blocked.
+   */
+  const deleteEverything = () => {
+    clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setChats([]);
+    setMoods([]);
+    setProjects([]);
+    setSettings(DEFAULT_SETTINGS);
+    setTemporaryState(false);
+    setThink(false);
+    setVoiceOpen(null);
+    setSidebarCollapsed(false);
+    setModeState('chat');
+    setModel(DEFAULT_MODEL);
+    setActiveChatId(null);
+    setViewState('chat');
+    document.documentElement.classList.remove('dark');
+    clearAll();
+    showToast('All local data deleted');
   };
 
   const addProject = () => {
@@ -330,11 +583,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const openSettings = (tab: SettingsTab | null = 'general') => setSettingsTab(tab);
 
-  const consumeDictation = () => {
-    const d = dictation;
-    if (d !== null) setDictation(null);
+  /** Returns the pending text at most once, however many times it is called. */
+  const consumeDictation = useCallback(() => {
+    const d = dictationSlot.current.take();
+    if (d !== null) setDictationState(null);
     return d;
-  };
+  }, []);
 
   const value: Store = {
     chats,
@@ -371,6 +625,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     archiveChat,
     deleteChat,
     clearChats,
+    deleteEverything,
     addProject,
     checkIn,
     updateSettings,
@@ -384,6 +639,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setDrawerOpen,
     consumeDictation,
     setDictation,
+    handoffToMentia,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import { cx } from '../lib/utils';
 import type { Mode } from '../types';
 import { MentiaMark } from './Icons';
+import { MentiaGlow } from './MentiaGlow';
 
 const TABS: Array<{ id: Mode; label: string }> = [
   { id: 'chat', label: 'Chat' },
@@ -64,16 +65,7 @@ export function ModeTabs({ fullWidth = false }: { fullWidth?: boolean }) {
             onClick={() => select(t.id)}
             className={cx('relative rounded-full', fullWidth && 'flex-1')}
           >
-            {isMentia && active ? (
-              // pastel rainbow ring + soft glow, as in the design
-              <span className="relative block rounded-full p-[3px]">
-                <span className="absolute -inset-0.5 rounded-full bg-mentia-ring blur-[7px]" aria-hidden />
-                <span className="absolute inset-0 rounded-full bg-mentia-ring" aria-hidden />
-                <span className="relative block rounded-full bg-surface">{inner}</span>
-              </span>
-            ) : (
-              inner
-            )}
+            {isMentia && active ? <MentiaGlow>{inner}</MentiaGlow> : inner}
           </button>
         );
       })}

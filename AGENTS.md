@@ -1,0 +1,83 @@
+# Project notes
+
+Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no server.
+
+## Conventions
+
+- Package manager: npm (keep `package-lock.json`). Node 20+.
+- Build is `tsc -b && vite build --base=./` so the output works on any subpath (GitHub Pages).
+- Demo copy lives in `src/config.ts` (account, wordmark, models). The wordmark is neutral ("Chat") and the model menu is deliberately two rows (Standard, Mentia AI) — one per kind of room — on purpose: do not reintroduce vendor model names, do not grow the menu back into a catalogue (removed ids are filtered by `isKnownModel`), and never display a model name in live mode other than the one actually configured. Canned replies in `src/data/responses.ts`.
+- All persistence goes through `src/lib/storage.ts` (try/catch wrapped localStorage, `mentia-demo:` prefix).
+
+## Live model wiring (added later)
+
+- `src/lib/qwen.ts` is the only place that talks HTTP: OpenAI-compatible `/chat/completions` with SSE, `AbortController`, 20 s stall guard.
+- `settings.ai` (`src/types.ts`) holds `{enabled, baseUrl, model, apiKey}`; it persists in localStorage like everything else. There is intentionally no proxy — this is a prototype, not a shipped product. Do not add a real key to the repo.
+- `generate()` in `src/store.tsx` has two paths: canned (default, streamed with `setInterval`) and live. Any live failure falls back to the canned reply so demos never dead-end.
+- Emotion chip, `widget` (breathing/check-in) and the safety note always come from the keyword classifier in `src/data/responses.ts`, never from the model.
+- Verification without a browser: `npm run test:qwen` (mocked fetch, 15 checks, writes `test-results/junit.xml`).
+
+## Live model demo shortcut
+
+- Default live backend is **Google Gemini** (`https://generativelanguage.googleapis.com/v1beta/openai`, `gemini-3.5-flash-lite`) because it has a free tier. Model names are retired by Google periodically — when that happens, update `AI_PRESETS` in `src/lib/qwen.ts`, the datalist in `SettingsModal.tsx`, and this note together. Presets also cover Gemini Flash Lite, Qwen/DashScope, OpenRouter and local Ollama.
+- `envAIConfig()` in `src/lib/qwen.ts` reads `VITE_AI_API_KEY` / `VITE_AI_BASE_URL` / `VITE_AI_MODEL` at build time and seeds `settings.ai`, so no key is typed on stage. `VITE_QWEN_*` still works as a fallback.
+- Those values are baked into `dist/` and publicly readable. Never commit a key, and never publish a seeded build. The default build has no key.
+- Gemini, DashScope and OpenRouter all send CORS headers, so a browser can call them directly.
+- Gemini returns errors as a one-element array (`[{error:{message}}]`), not an object; `streamChat` handles both shapes.
+
+## Mood detection
+
+- All detection lives in `src/lib/lexicon.ts` (tokenise → stem → family match + phrases + clause-aware negation). `src/data/responses.ts` only maps family → reply bank. Do not add `text.includes()` keyword checks back.
+- Crisis family is weighted 100, ignores negation, attaches `widget: 'crisis'` (`CrisisCard`), and must never get a breathing exercise. `npm run test:lexicon` asserts this.
+- Depression is labelled **Low mood** on purpose: the chip must not read as a diagnosis.
+- Import `../lib/lexicon.ts` with the extension so plain-Node test scripts can load it.
+- Mentia's pastel ring comes from `src/components/MentiaGlow.tsx` + `.mentia-glow` in `src/index.css` (animated `--glow-angle`). Use that component for anything that should read as Mentia AI; don't hand-roll another `bg-mentia-ring` ring.
+
+- Chat/Work get a handoff pill (`HANDOFFS` in the same file) that opens Mentia AI with an editable opener via `handoffToMentia()`. It never auto-sends. Crisis renders `CrisisCard` inline in every mode and gets no pill.
+
+- The Chat/Work → Mentia handoff carries the exchange, not just an opener: `buildHandoffChat()` in `src/lib/handoff.ts` (pure, so `test:ui` covers it) copies the user message and the reply that prompted the offer, marked `carriedFrom`. Carried messages are read-only history, are sent to the live model as context, and are excluded from `prior` rotation. `handoffOpener()` keeps the user's own words. The safety note attaches to the first *non-carried* assistant reply, or a handed-off chat would never show it.
+- Tone is detected separately from mood: `detectTone()` in `src/lib/lexicon.ts` returns `{ sarcasm, marks }` and `analyse()` exposes it as `sarcasm` / `toneMarks`. Keep the two passes independent — sarcasm must never override `crisis`, and a new family word must not accidentally become a "negative" used by the tone pass without a test.
+- Sarcastic messages with no other signal get `Frustration` and `SARCASM_REPLIES` in `src/data/responses.ts`, rotating on `prior` like every other pool.
+- Canned replies must never repeat back-to-back. `mentiaReply(text, { prior })` rotates variants and switches to `ESCALATIONS[cat]` when a feeling repeats or the message is already severe. Pass `prior` (label/variant/escalated) from the store; `npm run test:lexicon` asserts both.
+
+- Follow-up buttons live in `src/data/followUps.ts`, keyed by emotion label, rendered in `Message.tsx`. Crisis uses `action: 'support'` (focus the card), never a chat prompt. `Reflective` gets no button. The lexicon suite asserts every bank label is covered and each prompt routes back to the same bank.
+
+## Live model instructions
+
+- `src/prompts/manifest.ts` is the **only** source of the Mentia AI system prompt. `src/lib/qwen.ts` imports it; do not inline prompt text elsewhere.
+- Any behaviour change: edit a rule, bump `MANIFEST_VERSION`, add a `MANIFEST_CHANGELOG` entry, run `npm run manifest:doc`, then `npm run test:manifest`.
+- Never hand-edit `docs/ai-instruction-manifest.md`; the test fails on drift.
+- Anger is escalation level 0 by design: no emergency numbers, no breathing exercise, no "calm down". Crisis is level 2/3 and must never get a breathing exercise.
+- Don't quote the phrasing you forbid inside a rule (e.g. a banned diagnostic sentence) — models imitate examples.
+
+## Demo conversations
+
+- `src/data/seedChats.ts` holds the example chats. Bump `SEED_VERSION` in `src/store.tsx` whenever you add one, or existing devices will never see it.
+- The bullying conversation (seed-5) must keep its safeguarding arc: name the behaviour, keep evidence, tell a trusted adult, then a plan. `npm run test:seeds` asserts this, so don't weaken it to a breathing tip.
+- Keep chat titles discreet; they are visible in the sidebar.
+
+## Age-appropriate tone
+
+- Requirement is documented in `docs/age-appropriate-tone.md`; nothing is implemented yet.
+- Google Sign-In does not return age or DOB, so do not build on that assumption. If this gets built, ask for an age band and store the band only.
+- Tone must not change whether the emotion chip, breathing/check-in widget or safety note appears — wording only.
+
+## Privacy
+
+- Three modes must stay distinct in copy: temporary (memory only), on-device (localStorage, 50 chats / 30 days), hosted (not built).
+- Retention is `pruneChats()` in `src/lib/utils.ts`, applied on load and before every save.
+- The live-model key is tab-only by default (`sessionStorage`) and moves to `localStorage` only when `settings.ai.remember` is on. `save('settings', ...)` always strips it, so the settings blob never carries a credential. `clearAll()` wipes both stores.
+- `deleteEverything()` in `src/store.tsx` calls `clearAll()` and resets state. `clearChats()` also clears moods — the check-ins are the sensitive part.
+- Tests: `npm run test:privacy`, `npm run test:qwen`, `npm run test:ui`.
+- Composer inserts (dictation, handoff opener) go through `createOneShot` in `src/lib/oneShot.ts`. Don't read them from React state inside an effect: StrictMode runs mount effects twice and the text gets pasted twice.
+
+## Ethics
+
+- `docs/ethics-and-regulation.md` holds the analysis (data protection, professional codes, institutional duties) and a risk register. Not legal advice.
+- Known severe gap: crisis disclosures fall through the keyword classifier to the default "Reflective · low" branch with no escalation. Fix before any real user.
+- Never target, sell or sponsor against mood data.
+
+## Deploy
+
+- GitHub Pages: `.github/workflows/deploy-pages.yml`; repo Settings → Pages → Source: **GitHub Actions**.
+- Publish from the workspace builds `dist/` and uploads it.

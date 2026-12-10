@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, Camera, Contrast, FileText, Image as ImageIcon, Mic, Plug, Plus, Square, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Camera, CircleDashed, Contrast, FileText, Image as ImageIcon, Mic, Plug, Plus, Square, X } from 'lucide-react';
 import { useStore } from '../store';
 import { cx, uid } from '../lib/utils';
 import type { Attachment } from '../types';
@@ -12,7 +12,20 @@ const SAMPLE_FILES: Array<Omit<Attachment, 'id'>> = [
 ];
 
 export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
-  const { mode, send, stop, streamingId, think, setThink, setVoiceOpen, showToast, dictation, consumeDictation } = useStore();
+  const {
+    mode,
+    send,
+    stop,
+    streamingId,
+    think,
+    setThink,
+    temporary,
+    setTemporary,
+    setVoiceOpen,
+    showToast,
+    dictation,
+    consumeDictation,
+  } = useStore();
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [plusOpen, setPlusOpen] = useState(false);
@@ -122,8 +135,24 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             </button>
           </Popover>
 
+          {/* Temporary chat sits with the composer now: it changes how this one
+              conversation is stored, so it belongs next to where you type. */}
+          <button
+            type="button"
+            onClick={() => setTemporary(!temporary)}
+            aria-pressed={temporary}
+            aria-label={temporary ? 'Turn off temporary chat' : 'Turn on temporary chat'}
+            title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
+            className={cx(
+              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors',
+              temporary ? 'bg-ink text-canvas' : 'text-muted hover:bg-hover hover:text-ink',
+            )}
+          >
+            <CircleDashed size={20} aria-hidden />
+          </button>
+
           <label htmlFor="composer-input" className="sr-only">
-            {mode === 'mentia' ? 'Message Mentia AI' : 'Message ChatGPT'}
+            {mode === 'mentia' ? 'Message Mentia AI' : 'Message the assistant'}
           </label>
           <textarea
             id="composer-input"
@@ -138,7 +167,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
                 submit();
               }
             }}
-            placeholder={mode === 'mentia' ? 'Ask Mentia AI' : 'Ask ChatGPT'}
+            placeholder={mode === 'mentia' ? 'Ask Mentia AI' : 'Ask the assistant'}
             className="scroll-thin max-h-[200px] min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-[17px] leading-6 text-ink outline-none placeholder:text-subtle"
           />
 

@@ -1,11 +1,13 @@
-import { CircleDashed, Gift, Menu, Share } from 'lucide-react';
+import { Menu, Share, Zap } from 'lucide-react';
 import { useStore } from '../store';
+import { aiReady } from '../lib/qwen';
 import { copyText, cx } from '../lib/utils';
 import { ModeTabs } from './ModeTabs';
 import { ModelPicker } from './ModelPicker';
 
 export function TopBar() {
-  const { activeChat, view, temporary, setTemporary, showToast, setDrawerOpen } = useStore();
+  const { activeChat, view, showToast, setDrawerOpen, settings, openSettings } = useStore();
+  const live = aiReady(settings.ai);
   const canShare = view === 'chat' && !!activeChat && activeChat.messages.length > 0 && !activeChat.temporary;
 
   return (
@@ -24,6 +26,21 @@ export function TopBar() {
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => openSettings('ai')}
+            aria-label={live ? `Live replies from ${settings.ai.model}` : 'Demo replies, no live model connected'}
+            title={live ? 'Live model connected' : 'Canned demo replies'}
+            className={cx(
+              'hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-medium sm:inline-flex',
+              live
+                ? 'border-chart-green/60 bg-chart-green/15 text-ink'
+                : 'border-line text-muted hover:bg-hover hover:text-ink',
+            )}
+          >
+            <Zap size={14} aria-hidden className={live ? 'text-chart-green' : undefined} />
+            {live ? 'Live' : 'Demo'}
+          </button>
           {canShare && (
             <button
               type="button"
@@ -36,23 +53,6 @@ export function TopBar() {
               <Share size={17} aria-hidden /> Share
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => showToast('Free offer: 1 month of Pro (demo)')}
-            className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-[16px] font-medium text-brand-ink hover:bg-hover xl:inline-flex"
-          >
-            <Gift size={18} aria-hidden /> Free offer
-          </button>
-          <button
-            type="button"
-            onClick={() => setTemporary(!temporary)}
-            aria-pressed={temporary}
-            aria-label={temporary ? 'Turn off temporary chat' : 'Turn on temporary chat'}
-            title="Temporary chat"
-            className={cx('icon-btn', temporary && 'bg-ink text-canvas hover:bg-ink hover:text-canvas')}
-          >
-            <CircleDashed size={20} aria-hidden />
-          </button>
         </div>
       </header>
 

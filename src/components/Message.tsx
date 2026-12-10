@@ -1,11 +1,17 @@
 import { useState } from 'react';
-import { Camera, Check, Copy, FileText, Image as ImageIcon, Pencil, RefreshCw, ShieldCheck, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Camera, Check, Copy, FileText, Image as ImageIcon, Pencil, RefreshCw, ShieldCheck, Sparkles, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { SAFETY_NOTE } from '../config';
+import { followUpFor, handoffFor, handoffOpener } from '../data/followUps';
+import { analyse } from '../lib/lexicon';
+import { revealSupport } from '../lib/revealSupport';
+import { MentiaMark } from './Icons';
+import { MentiaGlow } from './MentiaGlow';
 import { useStore } from '../store';
 import { Markdown } from '../lib/markdown';
 import { copyText, cx } from '../lib/utils';
 import type { Emotion, Message as Msg } from '../types';
 import { BreathingCard } from './BreathingCard';
+import { CrisisCard } from './CrisisCard';
 
 const EMOTION_STYLE: Record<string, string> = {
   Stress: 'from-[#FCB5EB] to-[#FEEC8B]',
@@ -13,6 +19,12 @@ const EMOTION_STYLE: Record<string, string> = {
   Sadness: 'from-[#BBF1F8] to-[#E5CEFB]',
   Fatigue: 'from-[#FEEC8B] to-[#B7F2CE]',
   Reflective: 'from-[#B7F2CE] to-[#BBF1F8]',
+  'Low mood': 'from-[#D9D4F5] to-[#BBF1F8]',
+  Anger: 'from-[#FCB5EB] to-[#F7A8C8]',
+  Grief: 'from-[#E5CEFB] to-[#D9D4F5]',
+  Hurt: 'from-[#F7A8C8] to-[#E5CEFB]',
+  'Urgent distress': 'from-[#F7A8C8] to-[#E8B923]',
+  Frustration: 'from-[#FEEC8B] to-[#FCB5EB]',
 };
 
 export function EmotionChip({ emotion }: { emotion: Emotion }) {
@@ -49,13 +61,28 @@ interface Props {
   streaming: boolean;
   showSafety: boolean;
   showEmotion: boolean;
+  /** The user message this reply answers. Used by the Chat/Work handoff pill. */
+  userPrompt?: string;
 }
 
-export function Message({ message, streaming, showSafety, showEmotion }: Props) {
-  const { regenerate, editMessage, setFeedback, showToast, streamingId } = useStore();
+export function Message({ message, streaming, showSafety, showEmotion, userPrompt }: Props) {
+  const { regenerate, editMessage, setFeedback, send, showToast, streamingId, handoffToMentia, mode } = useStore();
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
+  const rawFollowUp = showEmotion && !streaming && message.role === 'assistant' ? followUpFor(message.emotion) : undefined;
+  // They already took this offer: repeating it is the same question twice.
+  const followUpUsed = !!rawFollowUp?.prompt && userPrompt?.trim() === rawFollowUp.prompt;
+  const followUp = followUpUsed ? undefined : rawFollowUp;
+
+  // Outside Mentia AI there is no emotion chip, so the feeling is read from the
+  // prompt that produced this reply. That only decides an offer, never content.
+  const offMode = !showEmotion && !streaming && message.role === 'assistant' && userPrompt ? analyse(userPrompt) : null;
+  const handoff = offMode ? handoffFor(offMode.family) : undefined;
+  const crisisHere = !!offMode?.crisis;
+  // Messages copied in from Chat/Work are history, not something to react to:
+  // no regenerate, no feedback, no second offer.
+  const carried = !!message.carriedFrom;
 
   const copy = async () => {
     if (await copyText(message.content)) {
@@ -127,16 +154,18 @@ export function Message({ message, streaming, showSafety, showEmotion }: Props) 
             <ActionButton label="Copy message" onClick={copy}>
               {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
             </ActionButton>
-            <ActionButton
-              label="Edit message"
-              onClick={() => {
-                if (streamingId) return;
-                setDraft(message.content);
-                setEditing(true);
-              }}
-            >
-              <Pencil size={17} aria-hidden />
-            </ActionButton>
+            {!carried && (
+              <ActionButton
+                label="Edit message"
+                onClick={() => {
+                  if (streamingId) return;
+                  setDraft(message.content);
+                  setEditing(true);
+                }}
+              >
+                <Pencil size={17} aria-hidden />
+              </ActionButton>
+            )}
           </div>
         )}
       </div>
@@ -150,21 +179,57 @@ export function Message({ message, streaming, showSafety, showEmotion }: Props) 
       {streaming && <span className="ml-0.5 inline-block h-4 w-2 animate-dot-pulse rounded-sm bg-ink align-[-2px]" aria-hidden />}
       {message.stopped && <p className="mt-2 text-[14px] italic text-muted">Response stopped</p>}
 
+      {!streaming && (message.widget === 'crisis' || crisisHere) && (
+        <div id={`support-${message.id}`} tabIndex={-1} className="scroll-mt-4 rounded-2xl outline-none">
+          <CrisisCard />
+        </div>
+      )}
+
       {!streaming && message.widget === 'breathing' && (
         <div className="mt-4">
           <BreathingCard />
         </div>
       )}
 
-      {showSafety && !streaming && (
+      {showSafety && !streaming && message.widget !== 'crisis' && (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-[15px] leading-6 text-muted">
           <ShieldCheck size={18} className="mt-[3px] shrink-0 text-chart-green" aria-hidden />
           {SAFETY_NOTE}
         </p>
       )}
 
-      {!streaming && (
-        <div className="mt-2 flex gap-0.5" aria-label="Message actions">
+      {carried && (
+        <div className="mt-2 flex items-center gap-0.5" aria-label="Message actions">
+          <ActionButton label="Copy reply" onClick={copy}>
+            {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+          </ActionButton>
+        </div>
+      )}
+
+      {!streaming && !carried && (
+        <div className="mt-2 flex flex-wrap items-center gap-0.5" aria-label="Message actions">
+          {followUp && (
+            <button
+              type="button"
+              onClick={() => {
+                if (followUp.action === 'support') {
+                  // Never fail silently: if the card is gone, say what to do instead.
+                  if (!revealSupport(message.id)) {
+                    showToast('Support card unavailable. If you are in danger, call 112 (EU/UK) or 911 (US).');
+                  }
+                  return;
+                }
+                if (!followUp.prompt || streamingId) return;
+                send(followUp.prompt);
+              }}
+              disabled={followUp.action !== 'support' && !!streamingId}
+              title={followUp.action === 'support' ? 'Jump to support options' : `Send: ${followUp.prompt}`}
+              className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[14px] font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Sparkles size={14} aria-hidden className="shrink-0 text-chart-green" />
+              {followUp.label}
+            </button>
+          )}
           <ActionButton label="Copy reply" onClick={copy}>
             {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
           </ActionButton>
@@ -177,6 +242,34 @@ export function Message({ message, streaming, showSafety, showEmotion }: Props) 
           <ActionButton label="Regenerate reply" onClick={() => regenerate(message.id)}>
             <RefreshCw size={17} aria-hidden />
           </ActionButton>
+          {handoff && (
+            <button
+              type="button"
+              onClick={() => {
+                const opener = handoffOpener(userPrompt, offMode?.family ?? 'reflective');
+                handoffToMentia({
+                  opener,
+                  from: mode === 'work' ? 'work' : 'chat',
+                  // Bring the actual exchange, so the exam (or whatever it was)
+                  // travels with them instead of being replaced by a generic line.
+                  exchange: [
+                    { role: 'user', content: userPrompt ?? '' },
+                    { role: 'assistant', content: message.content },
+                  ],
+                });
+              }}
+              title={`Open Mentia AI with "${handoffOpener(userPrompt, offMode?.family ?? 'reflective')}" ready to send`}
+              className="ml-1.5 rounded-full text-ink transition-transform hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              {/* same animated ring as the Mentia tab, so the pill reads as that tab */}
+              <MentiaGlow pad="p-[2px]" halo="blur-[6px]">
+                <span className="inline-flex h-8 items-center gap-1.5 px-3 text-[14px] font-medium">
+                  <MentiaMark size={15} />
+                  {handoff.label}
+                </span>
+              </MentiaGlow>
+            </button>
+          )}
         </div>
       )}
     </div>

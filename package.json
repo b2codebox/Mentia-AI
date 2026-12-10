@@ -5,9 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build --base=./",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "test:qwen": "node scripts/check-qwen.mjs",
+    "test:privacy": "node scripts/check-privacy.mjs",
+    "test:seeds": "node scripts/check-seeds.mjs",
+    "test:lexicon": "node scripts/check-lexicon.mjs",
+    "test:ui": "node scripts/check-ui.mjs",
+    "manifest:doc": "node scripts/build-manifest.mjs",
+    "test:manifest": "node scripts/check-manifest.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

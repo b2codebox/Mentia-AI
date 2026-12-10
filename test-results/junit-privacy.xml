@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="privacy-controls" tests="22" failures="0">
+  <testcase name="keeps chats inside the window"></testcase>
+  <testcase name="drops chats older than 30 days"></testcase>
+  <testcase name="keeps a chat exactly at the boundary"></testcase>
+  <testcase name="caps at 50 chats"></testcase>
+  <testcase name="cap keeps the newest chats"></testcase>
+  <testcase name="cap is newest-first"></testcase>
+  <testcase name="removes both stores"></testcase>
+  <testcase name="session key is gone too"></testcase>
+  <testcase name="reports how many keys went"></testcase>
+  <testcase name="leaves other apps alone"></testcase>
+  <testcase name="counter ignores foreign keys"></testcase>
+  <testcase name="session key round-trips"></testcase>
+  <testcase name="session key is not in localStorage"></testcase>
+  <testcase name="empty value removes the key"></testcase>
+  <testcase name="remembered key is readable"></testcase>
+  <testcase name="remembered key is not in sessionStorage"></testcase>
+  <testcase name="switching remember off clears the persisted key"></testcase>
+  <testcase name="tab-only key survives in sessionStorage"></testcase>
+  <testcase name="clearAll wipes both key stores"></testcase>
+  <testcase name="persisted settings carry no key"></testcase>
+  <testcase name="load falls back when storage is blocked"></testcase>
+  <testcase name="clearAll does not throw when blocked"></testcase>
+</testsuite>
