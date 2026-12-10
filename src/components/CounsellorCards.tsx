@@ -1,8 +1,7 @@
-import { useState } from 'react';
-import { Clock, Lock, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
+import { Clock, MessageCircle, ShieldCheck, Sparkles } from 'lucide-react';
 
-// Mockup. None of these people exist and nothing is ever sent, and the screen has
-// to say so: someone in a crisis must not sit waiting for a reply.
+// Mockup. None of these people exist, and the screen has to say so: someone in a
+// crisis must not sit waiting for a reply.
 const COUNSELLORS = [
   {
     id: 'university',
@@ -30,14 +29,6 @@ const COUNSELLORS = [
   },
 ];
 
-const FIELDS = [
-  { key: 'concern', label: 'Main concern' },
-  { key: 'urgency', label: 'Urgency' },
-  { key: 'contact', label: 'Preferred' },
-] as const;
-
-type PassNote = Record<(typeof FIELDS)[number]['key'], string>;
-
 function Avatar({ look }: { look: (typeof COUNSELLORS)[number]['look'] }) {
   return (
     <svg viewBox="0 0 64 64" className="h-16 w-16 shrink-0 rounded-full" aria-hidden>
@@ -56,10 +47,6 @@ function Avatar({ look }: { look: (typeof COUNSELLORS)[number]['look'] }) {
 
 /** Shown under the emergency numbers: people the person could talk to next. */
 export function CounsellorCards() {
-  const [note, setNote] = useState<PassNote>({ concern: 'feeling unsafe', urgency: 'high', contact: 'anonymous chat' });
-  const [editing, setEditing] = useState<keyof PassNote | null>(null);
-  const [shared, setShared] = useState(false);
-
   return (
     <section className="mt-3 rounded-2xl border border-line bg-surface p-4 text-left" aria-label="Example counsellors">
       <div className="flex flex-wrap items-center gap-2">
@@ -77,7 +64,7 @@ export function CounsellorCards() {
             <p className="mt-2 text-[14px] font-semibold leading-5">
               {c.title} – {c.service}
             </p>
-            <ul className="mb-3 mt-2 space-y-1 self-stretch text-left text-[13px] leading-5 text-muted">
+            <ul className="mt-2 space-y-1 self-stretch text-left text-[13px] leading-5 text-muted">
               <li className="flex gap-1.5">
                 <MessageCircle size={14} aria-hidden className="mt-[3px] shrink-0" />
                 Speaks: {c.languages}
@@ -91,65 +78,11 @@ export function CounsellorCards() {
                 Verified &amp; trusted
               </li>
             </ul>
-            <button
-              type="button"
-              onClick={() => setShared(true)}
-              aria-label={`Share my PassNote with ${c.title}, ${c.service}`}
-              className="mt-auto inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-brand px-2 py-2 text-[13px] font-medium text-white"
-            >
-              <Lock size={14} aria-hidden className="shrink-0" />
-              Share my PassNote
-            </button>
           </li>
         ))}
       </ul>
 
-      {shared && (
-        <p role="status" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[14px] text-red-700 dark:bg-red-950 dark:text-red-300">
-          Nothing was sent. These are examples, so nobody will reply. If you need help now, call a number above or tell someone
-          nearby.
-        </p>
-      )}
-
-      <div className="mt-3 rounded-xl border border-line p-3">
-        <p className="text-[14px] font-semibold">Your PassNote preview</p>
-        <ul className="mt-2 space-y-1.5">
-          {FIELDS.map((f) => (
-            <li key={f.key} className="flex items-center justify-between gap-2 rounded-lg border border-line px-3 py-1.5 text-[14px]">
-              {editing === f.key ? (
-                <label className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="shrink-0">{f.label}:</span>
-                  <input
-                    autoFocus
-                    value={note[f.key]}
-                    onChange={(e) => setNote({ ...note, [f.key]: e.target.value })}
-                    onKeyDown={(e) => {
-                      // Escape would otherwise also close voice mode.
-                      if (e.key === 'Enter' || e.key === 'Escape') {
-                        e.stopPropagation();
-                        setEditing(null);
-                      }
-                    }}
-                    className="min-w-0 flex-1 rounded border border-line bg-canvas px-2 outline-none focus:border-brand"
-                  />
-                </label>
-              ) : (
-                <span>
-                  {f.label}: {note[f.key]}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setEditing(editing === f.key ? null : f.key)}
-                aria-label={`${editing === f.key ? 'Save' : 'Edit'} ${f.label.toLowerCase()}`}
-                className="shrink-0 text-[13px] font-medium text-brand-ink"
-              >
-                {editing === f.key ? 'Done' : 'Edit'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <p className="mt-3 text-[14px] text-muted">These are examples, not real people. For help now, use the numbers above.</p>
     </section>
   );
 }
