@@ -131,7 +131,7 @@ export function BreathingCard({ compact = false }: { compact?: boolean }) {
                 <RotateCcw size={16} aria-hidden /> Again
               </button>
             ) : (
-              <button type="button" className="primary-btn" onClick={() => setRunning((r) => !r)}>
+              <button type="button" className="primary-btn" data-demo="breathe" onClick={() => setRunning((r) => !r)}>
                 {running ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
                 {running ? 'Pause' : idle ? 'Start' : 'Resume'}
               </button>

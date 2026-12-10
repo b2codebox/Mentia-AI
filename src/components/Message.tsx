@@ -3,7 +3,6 @@ import { Camera, Check, Copy, FileText, Image as ImageIcon, MessageSquare, Penci
 import { SAFETY_NOTE } from '../config';
 import { followUpFor, handoffFor, handoffOpener } from '../data/followUps';
 import { analyse } from '../lib/lexicon';
-import { revealSupport } from '../lib/revealSupport';
 import { MentiaMark } from './Icons';
 import { MentiaGlow } from './MentiaGlow';
 import { useStore } from '../store';
@@ -196,18 +195,12 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
             <button
               type="button"
               onClick={() => {
-                if (followUp.action === 'support') {
-                  // Never fail silently: if the card is gone, say what to do instead.
-                  if (!revealSupport(message.id)) {
-                    showToast('Support card unavailable. If you are in danger, call 112 (EU/UK) or 911 (US).');
-                  }
-                  return;
-                }
                 if (!followUp.prompt || streamingId) return;
                 send(followUp.prompt);
               }}
-              disabled={followUp.action !== 'support' && !!streamingId}
-              title={followUp.action === 'support' ? 'Jump to support options' : `Send: ${followUp.prompt}`}
+              disabled={!!streamingId}
+              title={`Send: ${followUp.prompt}`}
+              data-demo="followup"
               className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[14px] font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Sparkles size={14} aria-hidden className="shrink-0 text-chart-green" />

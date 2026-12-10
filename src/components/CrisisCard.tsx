@@ -2,20 +2,26 @@ import { LifeBuoy, Phone, UserRound } from 'lucide-react';
 import { CounsellorCards } from './CounsellorCards';
 
 /**
- * Tappable numbers. On a phone this is the difference between reading a number
- * and being able to dial it, so each one is a tel: link rather than prose.
+ * The one number the card leads with. 112 reaches the emergency services
+ * across the EU, the UK and most of Europe, so it is the safest single action
+ * when the person's country is unknown. It is a tap target, not prose.
  */
-const EMERGENCY_NUMBERS = [
-  { number: '112', where: 'EU & UK' },
-  { number: '911', where: 'US & Canada' },
+const PRIMARY = { number: '112', where: 'EU, UK and most of Europe' };
+
+/**
+ * Everything else sits behind "More numbers": four numbers in a row is a
+ * directory, and a directory is not an action.
+ */
+const OTHER_NUMBERS = [
   { number: '999', where: 'UK' },
+  { number: '911', where: 'US & Canada' },
   { number: '000', where: 'Australia' },
 ];
 
 /**
- * Shown instead of a breathing exercise when the lexicon detects a crisis.
- * Static and local on purpose: no network call, no telemetry, nothing that can
- * fail or log what the person wrote. Numbers are the common ones; localise
+ * Shown instead of a breathing exercise when the lexicon detects a crisis, and
+ * in every mode. Static and local on purpose: no network call, no telemetry,
+ * nothing that can fail or log what the person wrote. Localise the numbers
  * before shipping to a real audience.
  */
 export function CrisisCard() {
@@ -29,44 +35,55 @@ export function CrisisCard() {
           <LifeBuoy size={18} aria-hidden className="text-red-600 dark:text-red-400" />
           If you need help right now
         </h3>
-        <ul className="mt-2 space-y-2 text-[15px] leading-6">
-          <li className="flex gap-2">
-            <Phone size={16} aria-hidden className="mt-[5px] shrink-0 text-red-600 dark:text-red-400" />
-            <span>
-              <strong>Emergency:</strong>{' '}
-              {EMERGENCY_NUMBERS.map((n) => (
+
+        <a
+          href={`tel:${PRIMARY.number}`}
+          aria-label={`Call ${PRIMARY.number}, the emergency number in ${PRIMARY.where}`}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-[17px] font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+        >
+          <Phone size={18} aria-hidden /> Call {PRIMARY.number}
+        </a>
+        <p className="mt-1.5 text-center text-[14px] text-muted">{PRIMARY.where}</p>
+
+        <details className="mt-3 border-t border-red-200 pt-2 dark:border-red-900">
+          <summary data-demo="more-numbers" className="cursor-pointer text-[15px] font-medium">More numbers</summary>
+          <ul className="mt-2 space-y-1.5">
+            {OTHER_NUMBERS.map((n) => (
+              <li key={n.number}>
                 <a
-                  key={n.number}
                   href={`tel:${n.number}`}
                   aria-label={`Call ${n.number}, the emergency number in ${n.where}`}
-                  className="mr-2 inline-flex items-baseline gap-1 font-semibold underline decoration-red-400 underline-offset-2 hover:text-red-700 dark:hover:text-red-300"
+                  className="inline-flex items-baseline gap-1.5 font-semibold underline decoration-red-400 underline-offset-2 hover:text-red-700 dark:hover:text-red-300"
                 >
                   {n.number}
-                  <span className="text-[13px] font-normal text-muted no-underline">{n.where}</span>
+                  <span className="text-[13px] font-normal text-muted">{n.where}</span>
                 </a>
-              ))}
-              <br />
-              If you have already hurt yourself, call now.
-            </span>
-          </li>
-          <li className="flex gap-2">
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[14px] text-muted">If you have already hurt yourself, call now.</p>
+        </details>
+
+        <div className="mt-3 space-y-2 border-t border-red-200 pt-3 text-[15px] leading-6 dark:border-red-900">
+          <p className="flex gap-2">
             <UserRound size={16} aria-hidden className="mt-[5px] shrink-0 text-red-600 dark:text-red-400" />
             <span>
               <strong>Tell a person nearby.</strong> A parent, teacher, or a friend's parent. “I'm not okay” is a complete
               sentence; you don't have to explain.
             </span>
-          </li>
-          <li className="flex gap-2">
+          </p>
+          <p className="flex gap-2">
             <LifeBuoy size={16} aria-hidden className="mt-[5px] shrink-0 text-red-600 dark:text-red-400" />
             <span>
               <strong>Stay with people</strong> until you have spoken to someone. Being alone makes this harder than it needs
               to be.
             </span>
-          </li>
-        </ul>
+          </p>
+        </div>
+
         <p className="mt-3 text-[14px] text-muted">
-          This is a prototype. It is not monitored, and nobody is alerted when you write here. Please use the numbers above
-          or a person you trust.
+          This is a prototype. It is not monitored, and nobody is alerted when you write here. Please use the call button
+          above or a person you trust.
         </p>
       </section>
       <CounsellorCards />

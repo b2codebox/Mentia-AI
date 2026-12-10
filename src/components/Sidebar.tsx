@@ -2,13 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   CalendarCheck,
-  Folder,
   HelpCircle,
   LogOut,
   MoreHorizontal,
   PanelLeft,
   Pencil,
-  Plus,
   Search,
   Settings as SettingsIcon,
   Share,
@@ -25,6 +23,7 @@ import { dailyIsDue } from '../lib/schedule';
 import type { Chat, View } from '../types';
 import { Popover } from './Popover';
 import { MentiaIcon, ScheduledIcon } from './MentiaIcon';
+import { DemoChats } from './DemoChats';
 
 /** The whole product surface: conversations, the check-in, and its schedule. */
 const NAV: Array<{ view: View; label: string; icon: typeof Target }> = [
@@ -204,7 +203,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ inDrawer = false }: SidebarProps) {
-  const { chats, activeChatId, view, newChat, setView, projects, addProject, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, showToast, moods, settings } = useStore();
+  const { chats, activeChatId, view, newChat, setView, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, moods, settings } = useStore();
   const checkinDue = dailyIsDue(settings.schedule, moods);
   const collapsed = sidebarCollapsed && !inDrawer;
   const [searching, setSearching] = useState(false);
@@ -333,21 +332,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
           </button>
         ))}
 
-        <div className="mt-6 flex items-center justify-between px-3 pb-1">
-          <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Projects</h3>
-          <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
-            <Plus size={15} aria-hidden /> New project
-          </button>
-        </div>
-        {projects.length === 0 ? (
-          <p className="px-3 py-1.5 text-[15px] text-subtle">No projects</p>
-        ) : (
-          projects.map((p) => (
-            <button key={p.id} type="button" className="nav-row" onClick={() => showToast(`${p.name}: projects are a placeholder in this demo`)}>
-              <Folder size={19} aria-hidden /> <span className="truncate">{p.name}</span>
-            </button>
-          ))
-        )}
+        <DemoChats />
 
         <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recent chats</h3>
         {recents.length === 0 ? (

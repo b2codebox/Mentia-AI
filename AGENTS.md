@@ -63,7 +63,8 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - Sarcastic messages with no other signal get `Frustration` and `SARCASM_REPLIES` in `src/data/responses.ts`, rotating on `prior` like every other pool.
 - Canned replies must never repeat back-to-back. `mentiaReply(text, { prior })` rotates variants and switches to `ESCALATIONS[cat]` when a feeling repeats or the message is already severe. Pass `prior` (label/variant/escalated) from the store; `npm run test:lexicon` asserts both.
 
-- Follow-up buttons live in `src/data/followUps.ts`, keyed by emotion label, rendered in `Message.tsx`. Crisis uses `action: 'support'` (focus the card), never a chat prompt. `Reflective` gets no button. The lexicon suite asserts every bank label is covered and each prompt routes back to the same bank.
+- Follow-up buttons live in `src/data/followUps.ts`, keyed by emotion label, rendered in `Message.tsx`. `Reflective` gets no button. The lexicon suite asserts every other bank label is covered and each prompt routes back to the same bank.
+- Crisis gets no follow-up pill at all: `CrisisCard.tsx` renders inline under the reply in every mode and is the action. It leads with exactly one call button (112) and hides the other numbers behind **More numbers**; do not add a "Get support now" jump button back, and do not list four numbers in a row. The reply text must not repeat the numbers — point at the button.
 
 ## Live model instructions
 
@@ -77,7 +78,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 - `src/data/seedChats.ts` holds the example chats. Bump `SEED_VERSION` in `src/store.tsx` whenever you add one, or existing devices will never see it.
 - The bullying conversation (seed-5) must keep its safeguarding arc: name the behaviour, keep evidence, tell a trusted adult, then a plan. `npm run test:seeds` asserts this, so don't weaken it to a breathing tip.
-- Keep chat titles discreet; they are visible in the sidebar.
+- Keep chat titles discreet; they are visible in the sidebar. A Mentia chat never quotes the person: `chatTitle()` in `src/lib/utils.ts` gives it a neutral title from `MENTIA_TITLES`. Chat and Work may use `titleFrom()`. Do not put a mood, a feeling label or the first message into a Mentia title — `npm run test:ui` asserts this.
 
 ## Age-appropriate tone
 
@@ -88,11 +89,29 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 ## Privacy
 
 - Three modes must stay distinct in copy: temporary (memory only), on-device (localStorage, 50 chats / 30 days), hosted (not built).
+- Temporary chat is toggled from the composer's plus menu (the old standalone button made a 390px composer unusable). While it is on, the composer shows "Temporary · this chat is not saved" on phones: the thread's small print is desktop-only, so silence there would hide a privacy mode.
 - Retention is `pruneChats()` in `src/lib/utils.ts`, applied on load and before every save.
 - The live-model key is tab-only by default (`sessionStorage`) and moves to `localStorage` only when `settings.ai.remember` is on. `save('settings', ...)` always strips it, so the settings blob never carries a credential. `clearAll()` wipes both stores.
 - `deleteEverything()` in `src/store.tsx` calls `clearAll()` and resets state. `clearChats()` also clears moods — the check-ins are the sensitive part.
 - Tests: `npm run test:privacy`, `npm run test:qwen`, `npm run test:ui`.
 - Composer inserts (dictation, handoff opener) go through `createOneShot` in `src/lib/oneShot.ts`. Don't read them from React state inside an effect: StrictMode runs mount effects twice and the text gets pasted twice.
+
+## Demo chats (personas)
+
+- The sidebar's "Demo chats" section replaced the Projects placeholder. Six personas from the team's persona document live in `src/data/personas.ts`, each a scripted conversation. `npm run test:demos` checks the scripts, including the crisis rules.
+- `src/components/DemoPlayer.tsx` plays a script against the real UI with a drawn cursor. It finds controls by `data-demo` attributes; keep them when restyling.
+- A demo chat is `temporary` and `demo`: never saved, never classified, never sent to a model. While `demo.playing`, `send()` only appends the message.
+- Under Windows the `test:*` scripts fail to import absolute drive paths, and `test:manifest` reports drift if the generated doc is checked out with CRLF.
+
+## Human handoff ("Talk to a person")
+
+- Three steps, none skippable: choose a role, tick exactly which messages leave the chat, then the room. Logic is `src/lib/person.ts` (pure: `shareableMessages`, `SHARE_LIMIT`); UI is `src/components/PersonHandoff.tsx`.
+- Nothing is ticked by default: explicit consent (GDPR Art. 9(2)(a)) needs an active choice. `test:demos` asserts it.
+- The consent list must show the real text of every offered message, rendered with `Markdown` for assistant replies. Never truncate it, never summarise it, and never default a tick that the person cannot see.
+- Only a role, the training and the wait are shown. No counsellor name, photo or profile.
+- The room is always labelled a prototype: no counsellor is connected, it is not monitored, and nobody is alerted. Keep that copy in all three steps; the crisis card already says the same thing and the two must not disagree.
+- A message sent in the room stays local and is marked "Not delivered — prototype". Do not add a fake human reply; the example first message stays labelled "not from a real person".
+- The entry (`PersonEntry`) is Mentia-only and sits under the composer. It must not auto-send or auto-open the room.
 
 ## Ethics
 

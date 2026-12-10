@@ -9,12 +9,24 @@ import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
-import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
+import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
 import { spokenMessages, type SpokenTurn } from './lib/spoken';
+import { personaById } from './data/personas';
 
 export type SettingsTab = 'general' | 'personalization' | 'ai' | 'voice' | 'data';
+
+export interface Demo {
+  personaId: string;
+  chatId: string;
+  /** Changes on every start, so replaying the same persona restarts the player. */
+  run: number;
+  /** While true, Send only appends the message: the reply comes from the script. */
+  playing: boolean;
+  /** Where the person clicked, so the demo cursor starts from there. */
+  from: { x: number; y: number };
+}
 
 interface Toast {
   id: number;
@@ -40,6 +52,8 @@ interface Store {
   toast: Toast | null;
   settingsTab: SettingsTab | null;
   demoOpen: boolean;
+  /** The "Talk to a person" dialog: choose, consent, prototype room. */
+  personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
   sidebarCollapsed: boolean;
   drawerOpen: boolean;
@@ -79,6 +93,14 @@ interface Store {
   openSettings: (tab?: SettingsTab | null) => void;
   setDemoOpen: (open: boolean) => void;
   setVoiceOpen: (v: 'voice' | 'dictate' | null) => void;
+  openPerson: () => void;
+  closePerson: () => void;
+  /** The scripted persona conversation on screen, if any. */
+  demo: Demo | null;
+  startDemo: (personaId: string, from: Demo['from']) => void;
+  playDemoReply: (reply: CannedReply, thinkMs: number) => void;
+  finishDemo: () => void;
+  stopDemo: () => void;
   setSidebarCollapsed: (v: boolean) => void;
   setDrawerOpen: (v: boolean) => void;
   consumeDictation: () => string | null;
@@ -179,6 +201,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [personOpen, setPersonOpen] = useState(false);
+  const [demo, setDemo] = useState<Demo | null>(null);
   const [voiceOpen, setVoiceOpen] = useState<'voice' | 'dictate' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => load('sidebarCollapsed', false));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -452,7 +476,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setStreamingId(null);
       setThinking(false);
 
-      const chat = buildHandoffChat({ opener, from, exchange }, { temporary });
+      const chat = buildHandoffChat(
+        { opener, from, exchange },
+        { temporary, titleIndex: chats.filter((c) => c.mode === 'mentia').length },
+      );
       setChats((cs) => [chat, ...cs]);
       setActiveChatId(chat.id);
       setModeState('mentia');
@@ -462,7 +489,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDictation(opener);
       showToast('Opened in Mentia AI with your conversation — nothing is sent until you press send');
     },
-    [setDictation, showToast, temporary],
+    [chats, setDictation, showToast, temporary],
   );
 
   const openChat = (id: string) => {
@@ -484,10 +511,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (streamingId) return;
     const userMsg: Message = { id: uid(), role: 'user', content: trimmed, attachments: attachments.length ? attachments : undefined };
     let chat = view === 'chat' ? activeChat : null;
+    // A playing demo writes its own replies: nothing is classified or sent.
+    if (demo?.playing && chat?.id === demo.chatId) {
+      patchChat(chat.id, (c) => ({ ...c, messages: [...c.messages, userMsg], updatedAt: Date.now() }));
+      return;
+    }
     if (!chat) {
       chat = {
         id: uid(),
-        title: titleFrom(trimmed || attachments[0]?.name || 'New chat'),
+        // Mentia chats get a discreet title: the sidebar is on screen, and a
+        // title built from the first message can expose a crisis disclosure.
+        title: chatTitle(mode, trimmed || attachments[0]?.name || 'New chat', chats.filter((c) => c.mode === 'mentia').length),
         mode,
         model,
         messages: [userMsg],
@@ -520,7 +554,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     const created: Chat = {
       id: uid(),
-      title: titleFrom(messages[0].content),
+      title: chatTitle('mentia', messages[0].content, chats.filter((c) => c.mode === 'mentia').length),
       mode: 'mentia',
       model: 'mentia-1',
       messages,
@@ -550,7 +584,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const chat: Chat = {
       id: uid(),
-      title,
+      title: chatTitle(mode, title, chats.filter((c) => c.mode === 'mentia').length),
       mode,
       model,
       messages: [{ id: uid(), role: 'assistant', content: question, invitation: true }],
@@ -561,6 +595,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setActiveChatId(chat.id);
     setViewState('chat');
     setDrawerOpen(false);
+  };
+
+  // ---- demo chats ----------------------------------------------------------
+  const startDemo = (personaId: string, from: Demo['from']) => {
+    const persona = personaById(personaId);
+    if (!persona) return;
+    clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreamingId(null);
+    setThinking(false);
+    setPersonOpen(false);
+    setVoiceOpen(null);
+
+    const chat: Chat = {
+      id: `demo-${uid()}`,
+      title: `Demo: ${persona.name}`,
+      mode: 'mentia',
+      model: 'mentia-1',
+      messages: [],
+      updatedAt: Date.now(),
+      temporary: true,
+      demo: true,
+    };
+    setChats((cs) => [chat, ...cs.filter((c) => !c.demo)]);
+    setActiveChatId(chat.id);
+    setModeState('mentia');
+    setModel('mentia-1');
+    setViewState('chat');
+    setDrawerOpen(false);
+    setDemo({ personaId, chatId: chat.id, run: Date.now(), playing: true, from });
+  };
+
+  const playDemoReply = (reply: CannedReply, thinkMs: number) => {
+    if (!demo) return;
+    const { chatId } = demo;
+    clearTimer();
+    setThinking(true);
+    setStreamingId('pending');
+    timer.current = window.setTimeout(() => {
+      setThinking(false);
+      streamCanned(chatId, reply);
+    }, thinkMs);
+  };
+
+  const finishDemo = () => setDemo((d) => (d ? { ...d, playing: false } : d));
+
+  /** Ends the demo and throws its conversation away. */
+  const stopDemo = () => {
+    if (!demo) return;
+    setDemo(null);
+    setPersonOpen(false);
+    setChats((cs) => cs.filter((c) => c.id !== demo.chatId));
+    if (activeChatId === demo.chatId) newChat();
   };
 
   const stop = () => {
@@ -648,6 +736,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     clearTimer();
     abortRef.current?.abort();
     abortRef.current = null;
+    setDemo(null);
     setChats([]);
     setMoods([]);
     setProjects([]);
@@ -754,6 +843,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast,
     settingsTab,
     demoOpen,
+    personOpen,
     voiceOpen,
     sidebarCollapsed,
     drawerOpen,
@@ -787,6 +877,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openSettings,
     setDemoOpen,
     setVoiceOpen,
+    openPerson: () => setPersonOpen(true),
+    closePerson: () => setPersonOpen(false),
+    demo,
+    startDemo,
+    playDemoReply,
+    finishDemo,
+    stopDemo,
     setSidebarCollapsed,
     setDrawerOpen,
     consumeDictation,

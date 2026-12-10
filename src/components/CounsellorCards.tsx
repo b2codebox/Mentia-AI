@@ -82,7 +82,7 @@ export function CounsellorCards() {
         ))}
       </ul>
 
-      <p className="mt-3 text-[14px] text-muted">These are examples, not real people. For help now, use the numbers above.</p>
+      <p className="mt-3 text-[14px] text-muted">These are examples, not real people. For help now, use the call button above.</p>
     </section>
   );
 }

@@ -56,6 +56,8 @@ export interface Chat {
   archived?: boolean;
   /** Temporary chats are never persisted or listed in Recents. */
   temporary?: boolean;
+  /** A scripted persona conversation. Always temporary: it is never saved. */
+  demo?: boolean;
 }
 
 export interface Project {
