@@ -24,6 +24,7 @@ import { copyText, cx } from '../lib/utils';
 import { dailyIsDue } from '../lib/schedule';
 import type { Chat, View } from '../types';
 import { Popover } from './Popover';
+import { MentiaIcon, ScheduledIcon } from './MentiaIcon';
 
 /** The whole product surface: conversations, the check-in, and its schedule. */
 const NAV: Array<{ view: View; label: string; icon: typeof Target }> = [
@@ -242,10 +243,14 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
             title={label}
             aria-current={view === v ? 'page' : undefined}
           >
-            <Icon size={20} aria-hidden />
-            {v === 'checkin' && checkinDue && (
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-mentia-ring" aria-hidden />
+            {v === 'checkin' ? (
+              <MentiaIcon icon={Icon} size={20} />
+            ) : v === 'scheduled' ? (
+              <ScheduledIcon size={20} />
+            ) : (
+              <Icon size={20} aria-hidden />
             )}
+            {v === 'checkin' && checkinDue && <DueDot className="absolute right-1.5 top-1.5" />}
           </button>
         ))}
         <div className="mt-auto">
@@ -314,10 +319,17 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
             className={cx('nav-row', view === v && 'bg-active')}
             aria-current={view === v ? 'page' : undefined}
           >
-            <Icon size={19} aria-hidden /> {label}
-            {v === 'checkin' && checkinDue && (
-              <span className="ml-auto h-2 w-2 rounded-full bg-mentia-ring" aria-label="check-in due" />
-            )}
+            {/* Check-in is the mood-aware surface, so both it and Scheduled's
+                check are painted in the Mentia colours rather than plain ink. */}
+            {v === 'checkin' ? (
+              <MentiaIcon icon={Icon} />
+            ) : v === 'scheduled' ? (
+              <ScheduledIcon />
+            ) : (
+              <Icon size={19} aria-hidden />
+            )}{' '}
+            {label}
+            {v === 'checkin' && checkinDue && <DueDot className="ml-auto" />}
           </button>
         ))}
 
@@ -337,7 +349,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
           ))
         )}
 
-        <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recents</h3>
+        <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recent chats</h3>
         {recents.length === 0 ? (
           <p className="px-3 py-1.5 text-[15px] text-subtle">{query ? 'No matching chats' : 'No chats yet'}</p>
         ) : (
@@ -350,5 +362,21 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
         <AccountMenu collapsed={false} />
       </div>
     </nav>
+  );
+}
+
+/**
+ * "Check-in due" marker in the Mentia pastel gradient.
+ *
+ * A flat `bg-mentia-ring` dot is a conic gradient squeezed into 8px, which
+ * reads as one washed-out colour. A crisp gradient dot over a soft halo keeps
+ * the multi-hue look of the Mentia AI ring at that size.
+ */
+function DueDot({ className }: { className?: string }) {
+  return (
+    <span role="img" aria-label="Check-in due" title="Check-in due" className={cx('relative inline-flex h-2.5 w-2.5 shrink-0', className)}>
+      <span aria-hidden className="absolute -inset-1 rounded-full mentia-glow opacity-70 blur-[3px]" />
+      <span aria-hidden className="relative block h-full w-full rounded-full mentia-glow" />
+    </span>
   );
 }

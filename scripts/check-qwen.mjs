@@ -122,6 +122,57 @@ check('system prompt comes first', messages[0].role === 'system');
 check('trims history to the last 8 turns', messages.length === 9, String(messages.length));
 check('keeps the most recent turn', messages.at(-1).content === 'm19');
 
+// --- request body: what actually goes on the wire ---------------------------
+const {
+  buildRequestBody,
+  usesReasoning,
+  REASONING_HOSTS,
+  systemPromptFor,
+} = await import(`${root}/src/lib/qwen.ts`);
+const { MENTIA_MANIFEST, SHARED_GUARDRAIL } = await import(`${root}/src/prompts/manifest.ts`);
+
+const live = { ...DEFAULT_AI, enabled: true, apiKey: 'k' };
+const body = (think, cfg = live) => buildRequestBody(cfg, [{ role: 'user', content: 'hi' }], { think });
+
+check('default request is unchanged', body(false).max_tokens === 400 && body(false).temperature === 0.7);
+check('default request sends no reasoning field', !('reasoning_effort' in body(false)));
+check(
+  'think alone does not send reasoning_effort',
+  !('reasoning_effort' in body(true)),
+  'a bare toggle must not add an unknown field',
+);
+check('think alone keeps the token budget', body(true).max_tokens === 400);
+check('no host is claimed to support reasoning without evidence', REASONING_HOSTS.length === 0);
+
+const opted = { ...live, reasoning: true };
+check('reasoning opt-in is honoured when think is on', body(true, opted).reasoning_effort === 'low');
+check('reasoning opt-in raises the token budget', body(true, opted).max_tokens === 800);
+check(
+  'reasoning uses temperature 1, as reasoning models expect',
+  body(true, opted).temperature === 1,
+);
+check('reasoning is not sent when think is off', !('reasoning_effort' in body(false, opted)));
+check('usesReasoning needs think on', usesReasoning(opted, false) === false && usesReasoning(opted, true) === true);
+check('usesReasoning is off by default', usesReasoning(live, true) === false);
+check('the body still streams', body(false).stream === true);
+check('the body names the configured model', body(false).model === live.model.trim());
+
+// --- think mode on the prompt ----------------------------------------------
+check('think off sends the base manifest', systemPromptFor('mentia', false) === MENTIA_MANIFEST);
+check('think on sends a superset of the manifest', systemPromptFor('mentia', true).startsWith(MENTIA_MANIFEST));
+check(
+  'think on adds deliberation, not replacement',
+  systemPromptFor('mentia', true).length > MENTIA_MANIFEST.length,
+);
+check('chat keeps its guardrail in think mode', systemPromptFor('chat', true).includes(SHARED_GUARDRAIL));
+check('work keeps its guardrail in think mode', systemPromptFor('work', true).includes(SHARED_GUARDRAIL));
+
+// --- the store wires the toggle through ------------------------------------
+const store = (await import('node:fs')).readFileSync(`${root}/src/store.tsx`, 'utf8');
+check('store passes think to the prompt', /buildMessages\(chat\.mode, history, \{ think \}\)/.test(store));
+check('store passes think to the request', /\{ think \},/.test(store));
+check('store extends the stall guard for reasoning', /usesReasoning\(settings\.ai, think\) \? 45000 : 20000/.test(store));
+
 // --- report -----------------------------------------------------------------
 const failed = results.filter((r) => !r.ok).length;
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));

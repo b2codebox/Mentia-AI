@@ -1,5 +1,5 @@
-import { Compass, Globe, Image as ImageIcon, ListChecks, MessageCircle, NotebookPen, PenLine, Table2, Wind } from 'lucide-react';
-import { SUGGESTIONS } from '../data/suggestions';
+import { Compass, Globe, ListChecks, MessageCircle, NotebookPen, PenLine, Table2, Wind } from 'lucide-react';
+import { SUGGESTIONS, type Suggestion } from '../data/suggestions';
 import { cx } from '../lib/utils';
 import type { Mode } from '../types';
 
@@ -7,18 +7,18 @@ const GRADIENTS = ['bg-card-1', 'bg-card-2', 'bg-card-3'];
 
 const ICONS = {
   mentia: [MessageCircle, Wind, Compass],
-  chat: [ImageIcon, PenLine, Globe],
+  chat: [PenLine, Globe],
   work: [NotebookPen, ListChecks, Table2],
 } as const;
 
 /** Three tiles: a row each on phones, side by side on wider screens. Mentia AI's icons are pastel. */
-export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: string) => void }) {
+export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (s: Suggestion) => void }) {
   return (
     <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-3" aria-label="Suggestions">
       {SUGGESTIONS[mode].map((s, i) => {
         const Icon = ICONS[mode][i];
         return (
-          <li key={s}>
+          <li key={s.label}>
             <button
               type="button"
               onClick={() => onPick(s)}
@@ -32,7 +32,7 @@ export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (text: s
               >
                 <Icon size={18} aria-hidden />
               </span>
-              <span className="text-balance">{s}</span>
+              <span className="text-balance">{s.label}</span>
             </button>
           </li>
         );

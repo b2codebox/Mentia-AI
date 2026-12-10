@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
 import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
-import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, type HistoryMessage } from './lib/qwen';
+import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
 import { DEFAULT_VOICE, envVoiceConfig } from './lib/elevenlabs';
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
+import { DEFAULT_REMINDERS } from './lib/notify';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
 import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
@@ -52,6 +53,8 @@ interface Store {
   send: (text: string, attachments?: Attachment[]) => void;
   /** Write a finished agent call into the chat. */
   saveCall: (turns: SpokenTurn[]) => void;
+  /** Open a chat in which the assistant asks the first question (invitation cards). */
+  askFirst: (title: string, question: string) => void;
   stop: () => void;
   regenerate: (messageId: string) => void;
   editMessage: (messageId: string, text: string) => void;
@@ -65,6 +68,8 @@ interface Store {
   checkIn: (level: number) => void;
   /** Patch one half of the check-in schedule without replacing the other. */
   setSchedule: (patch: { daily?: Partial<Settings['schedule']['daily']>; weekly?: Partial<Settings['schedule']['weekly']> }) => void;
+  /** Patch the email reminder opt-in. Withdrawing clears the stored address. */
+  setReminders: (patch: Partial<Settings['reminders']>) => void;
   /** Save this week's reflection. An empty note clears it, so the week is "not done". */
   saveReview: (text: string) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -101,6 +106,7 @@ const DEFAULT_SETTINGS: Settings = {
   ai: DEFAULT_AI,
   voice: DEFAULT_VOICE,
   schedule: DEFAULT_SCHEDULE,
+  reminders: DEFAULT_REMINDERS,
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -139,6 +145,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       daily: { ...DEFAULT_SCHEDULE.daily, ...(saved.schedule?.daily ?? {}) },
       weekly: { ...DEFAULT_SCHEDULE.weekly, ...(saved.schedule?.weekly ?? {}) },
     };
+    // `reminders` is newer still: an older blob has no opt-in at all, which
+    // must read as "not opted in", never as a half-filled consent.
+    const reminders = { ...DEFAULT_REMINDERS, ...(saved.reminders ?? {}) };
     const rememberedVoice = load<string>('voiceKey', '');
     const seededVoice = envVoiceConfig();
     return {
@@ -152,6 +161,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         apiKey: rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
         remember: !!rememberedVoice && !loadSession('voiceKey'),
       },
+      reminders,
       ai: {
         ...ai,
         apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
@@ -301,8 +311,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       chat.messages
         // Carried messages came from Chat/Work, not from this conversation's
         // reply bank: counting them would make the first Mentia reply claim
-        // they are repeating themselves.
-        .filter((m) => m.role === 'assistant' && !m.carriedFrom)
+        // they are repeating themselves. An invitation question is not a reply
+        // either, so a fresh "Write or edit" chat starts at the first variant.
+        .filter((m) => m.role === 'assistant' && !m.carriedFrom && !m.invitation)
         .map((m) => ({ label: m.emotion?.label, variant: m.variant, escalated: m.escalated }));
 
     // A carried chat whose first Mentia reply has not happened yet: they have
@@ -314,7 +325,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (chat.mode === 'mentia') {
       reply = mentiaReply(userText, { prior: seen, resume });
     } else {
-      reply = genericReply(chat.mode, userText, seen.length % 2);
+      reply = genericReply(chat.mode, userText, seen.length);
     }
 
     if (!aiReady(settings.ai)) {
@@ -341,14 +352,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let stalled = false;
 
     // If the provider never answers, give up and use the canned reply.
+    // Thinking models need more room: reasoning tokens arrive before any text,
+    // so the same 20 s guard would abort a reply that was working.
     const stall = window.setTimeout(() => {
       stalled = true;
       ctrl.abort();
-    }, 20000);
+    }, usesReasoning(settings.ai, think) ? 45000 : 20000);
 
     streamChat(
       settings.ai,
-      buildMessages(chat.mode, history),
+      buildMessages(chat.mode, history, { think }),
       (token) => {
         if (firstToken) {
           firstToken = false;
@@ -359,6 +372,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         patchMessage(chat.id, msgId, { content: acc });
       },
       ctrl.signal,
+      { think },
     )
       .then((full) => {
         window.clearTimeout(stall);
@@ -520,6 +534,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setViewState('chat');
   };
 
+  /**
+   * Opens a chat where the assistant speaks first, asking what the person wants.
+   *
+   * Used by invitation cards like "Write or edit": sending that label as their
+   * message would put a request in their mouth. The question is not streamed —
+   * it appears at once, so the composer is ready for their answer.
+   */
+  const askFirst = (title: string, question: string) => {
+    clearTimer();
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreamingId(null);
+    setThinking(false);
+
+    const chat: Chat = {
+      id: uid(),
+      title,
+      mode,
+      model,
+      messages: [{ id: uid(), role: 'assistant', content: question, invitation: true }],
+      updatedAt: Date.now(),
+      temporary: temporary || undefined,
+    };
+    setChats((cs) => [chat, ...cs]);
+    setActiveChatId(chat.id);
+    setViewState('chat');
+    setDrawerOpen(false);
+  };
+
   const stop = () => {
     clearTimer();
     abortRef.current?.abort();
@@ -641,6 +684,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
     }));
 
+  /**
+   * Patch the email opt-in. Turning it off, or clearing the address, withdraws
+   * the consent and removes the address, so nothing is left behind to send to.
+   * Turning it on with no address yet is allowed: the card asks for one.
+   */
+  const setReminders = (patch: Partial<Settings['reminders']>) =>
+    setSettings((s) => {
+      const next = { ...s.reminders, ...patch };
+      const clearedAddress = 'email' in patch && !String(patch.email ?? '').trim();
+      if (patch.on === false || clearedAddress) {
+        return {
+          ...s,
+          reminders: { ...next, email: '', on: false, agreedAt: undefined },
+        };
+      }
+      return {
+        ...s,
+        reminders: {
+          ...next,
+          agreedAt: next.on && !s.reminders.on ? new Date().toISOString() : s.reminders.agreedAt,
+        },
+      };
+    });
+
   const saveReview = (text: string) => {
     const key = weekKey();
     const trimmed = text.trim();
@@ -698,6 +765,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openChat,
     send,
     saveCall,
+    askFirst,
     stop,
     regenerate,
     editMessage,
@@ -710,6 +778,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addProject,
     checkIn,
     setSchedule,
+    setReminders,
     saveReview,
     updateSettings,
     setTemporary,

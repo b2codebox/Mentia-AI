@@ -37,6 +37,12 @@ export interface Message {
    * no regenerate, no feedback, no second offer.
    */
   carriedFrom?: 'chat' | 'work';
+  /**
+   * The assistant's opening question in a chat started from an invitation card
+   * ("Write or edit"). It is not a reply to anything: it gets copy only, and it
+   * does not count towards reply rotation.
+   */
+  invitation?: boolean;
   stopped?: boolean;
 }
 
@@ -71,6 +77,11 @@ export interface AIConfig {
   apiKey: string;
   /** Keep the key in localStorage so a reload does not forget it. Off = tab only. */
   remember: boolean;
+  /**
+   * Opt-in: send `reasoning_effort` when Think mode is on. Off by default
+   * because a strict OpenAI-compatible gateway rejects unknown fields.
+   */
+  reasoning: boolean;
 }
 
 export interface VoiceConfig {
@@ -94,6 +105,27 @@ export interface CheckinSchedule {
   weekly: { on: boolean; time: string; /** 0 = Sunday … 6 = Saturday */ day: number };
 }
 
+/**
+ * Email reminder opt-in.
+ *
+ * The address and the consent are recorded together: a valid email with `on`
+ * is an opt-in, and clearing the address is the withdrawal. Nothing here sends
+ * mail from this build (there is no server); `agreedAt` is kept so the UI can
+ * show the person what they agreed to and when, rather than a remembering a
+ * silent flag.
+ */
+export interface EmailReminders {
+  /** Empty until the person enters one. */
+  email: string;
+  /** Consent to be emailed reminders at all. */
+  on: boolean;
+  /** Which of the two reminders should be emailed. */
+  daily: boolean;
+  weekly: boolean;
+  /** ISO timestamp of the most recent opt-in. */
+  agreedAt?: string;
+}
+
 export interface Settings {
   theme: 'light' | 'dark';
   language: string;
@@ -102,4 +134,5 @@ export interface Settings {
   ai: AIConfig;
   voice: VoiceConfig;
   schedule: CheckinSchedule;
+  reminders: EmailReminders;
 }

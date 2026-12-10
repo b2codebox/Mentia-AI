@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BellRing, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Moon, Sun } from 'lucide-react';
+import { BellRing, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Sun } from 'lucide-react';
 import { useStore } from '../store';
 import { cx, todayISO } from '../lib/utils';
 import {
@@ -13,6 +13,7 @@ import {
   upcoming,
 } from '../lib/schedule';
 import { MoodFace } from './Icons';
+import { EmailReminders } from './EmailReminders';
 
 /**
  * Scheduled check-ins, for real.
@@ -205,10 +206,7 @@ export function ScheduledView() {
           )}
         </section>
 
-        <p className="mt-4 flex items-center gap-2 px-1 text-[14px] text-subtle">
-          <Moon size={14} aria-hidden /> Reminders appear in the app when it is open; nothing is sent by email or
-          notification.
-        </p>
+        <EmailReminders />
       </div>
     </div>
   );

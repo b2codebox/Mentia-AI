@@ -4,7 +4,7 @@
 // Prototype scope: no retries, no token accounting.
 
 import type { AIConfig, Mode } from '../types';
-import { MENTIA_MANIFEST, SHARED_GUARDRAIL } from '../prompts/manifest.ts';
+import { MENTIA_MANIFEST, MANIFEST_VERSION, SHARED_GUARDRAIL, renderManifest, renderThinkDirective } from '../prompts/manifest.ts';
 
 export type { AIConfig };
 
@@ -55,7 +55,27 @@ export const DEFAULT_AI: AIConfig = {
   model: AI_PRESETS[0].model,
   apiKey: '',
   remember: false,
+  /** Opt-in: send reasoning_effort when Think is on. Off until an endpoint is known to accept it. */
+  reasoning: false,
 };
+
+/**
+ * Hosts whose OpenAI-compatible surface is known to accept `reasoning_effort`.
+ *
+ * Deliberately empty: it could not be verified from this workspace, and a strict
+ * gateway answers an unknown field with a 400. Sending it is therefore an
+ * explicit opt-in in Settings, and this list stays a record of what has been
+ * checked rather than a guess. Add a host here only with evidence, then the
+ * field is sent automatically for it.
+ */
+export const REASONING_HOSTS: string[] = [];
+
+/** True when the request should carry a reasoning parameter. */
+export function usesReasoning(config: AIConfig, think: boolean): boolean {
+  if (!think) return false;
+  if (REASONING_HOSTS.some((h) => config.baseUrl.includes(h))) return true;
+  return !!config.reasoning;
+}
 
 /**
  * Demo shortcut: if VITE_AI_API_KEY was set when the bundle was built, live mode
@@ -73,6 +93,7 @@ export function envAIConfig(): AIConfig {
     model: env?.VITE_AI_MODEL?.trim() || env?.VITE_QWEN_MODEL?.trim() || DEFAULT_AI.model,
     apiKey: key,
     remember: false,
+    reasoning: false,
   };
 }
 
@@ -100,15 +121,56 @@ export interface HistoryMessage {
   content: string;
 }
 
-/** Keeps the last few turns so a prototype does not blow through a free tier. */
-export function buildMessages(mode: Mode, history: HistoryMessage[], maxTurns = 8) {
+export interface BuildOptions {
+  /** Keeps the last few turns so a prototype does not blow through a free tier. */
+  maxTurns?: number;
+  /** Think mode: append the deliberation block. Never replaces the base prompt. */
+  think?: boolean;
+}
+
+/**
+ * The system prompt is always the base text first, in full. Think mode appends
+ * to it, so the safety rules and the ladder are identical in both states.
+ */
+export function systemPromptFor(mode: Mode, think = false): string {
+  if (mode === 'mentia') return think ? renderManifest(MANIFEST_VERSION, { think: true }) : MENTIA_MANIFEST;
+  return think ? `${SYSTEM_PROMPTS[mode]}\n\n${renderThinkDirective()}` : SYSTEM_PROMPTS[mode];
+}
+
+export function buildMessages(mode: Mode, history: HistoryMessage[], options: BuildOptions | number = {}) {
+  // Older callers passed maxTurns positionally; keep that working.
+  const { maxTurns = 8, think = false } = typeof options === 'number' ? { maxTurns: options } : options;
   return [
-    { role: 'system' as const, content: SYSTEM_PROMPTS[mode] },
+    { role: 'system' as const, content: systemPromptFor(mode, think) },
     ...history
       .filter((m) => m.content.trim().length > 0)
       .slice(-maxTurns)
       .map((m) => ({ role: m.role, content: m.content })),
   ];
+}
+
+/**
+ * Request body, kept pure so the wire format is testable without a network.
+ *
+ * Think raises the token budget only when a reasoning parameter is actually
+ * sent, because reasoning tokens are billed against `max_tokens`: leaving it at
+ * 400 would let a thinking model spend the whole budget and stream back nothing.
+ */
+export function buildRequestBody(
+  config: AIConfig,
+  messages: Array<{ role: string; content: string }>,
+  options: { think?: boolean } = {},
+) {
+  const think = !!options.think;
+  const reasoning = usesReasoning(config, think);
+  return {
+    model: config.model.trim(),
+    messages,
+    stream: true,
+    temperature: reasoning ? 1 : 0.7,
+    max_tokens: reasoning ? 800 : 400,
+    ...(reasoning ? { reasoning_effort: 'low' as const } : {}),
+  };
 }
 
 /** Extracts `delta.content` from one SSE `data:` line. Returns null for noise. */
@@ -146,6 +208,7 @@ export async function streamChat(
   messages: Array<{ role: string; content: string }>,
   onToken: (text: string) => void,
   signal: AbortSignal,
+  options: { think?: boolean } = {},
 ): Promise<string> {
   const url = config.baseUrl.replace(/\/+$/, '') + '/chat/completions';
   let res: Response;
@@ -157,13 +220,7 @@ export async function streamChat(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.apiKey.trim()}`,
       },
-      body: JSON.stringify({
-        model: config.model.trim(),
-        messages,
-        stream: true,
-        temperature: 0.7,
-        max_tokens: 400,
-      }),
+      body: JSON.stringify(buildRequestBody(config, messages, options)),
     });
   } catch (err) {
     if (signal.aborted) throw err;

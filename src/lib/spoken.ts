@@ -19,7 +19,7 @@ export function spokenMessages(turns: SpokenTurn[], earlier: Message[]): Message
   if (first < 0) return [];
 
   const prior: PriorReply[] = earlier
-    .filter((m) => m.role === 'assistant' && !m.carriedFrom)
+    .filter((m) => m.role === 'assistant' && !m.carriedFrom && !m.invitation)
     .map((m) => ({ label: m.emotion?.label, variant: m.variant, escalated: m.escalated }));
   const messages: Message[] = [];
   let unanswered = '';

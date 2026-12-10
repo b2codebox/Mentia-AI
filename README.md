@@ -66,7 +66,15 @@ Once enabled, the model writes the prose and streams it into the same message bu
 
 That split is deliberate: safety-critical UI does not depend on what a model decides.
 
-If the request fails, times out (20 s), or returns nothing, the app drops back to the canned reply with a toast, so the demo never dead-ends. The top bar shows **Live** or **Demo** so it is always clear which mode is running. Replies are trimmed to the last 8 turns, and 400 tokens max, to stay inside a free tier.
+If the request fails, times out (20 s, or 45 s when a reasoning parameter is being sent), or returns nothing, the app drops back to the canned reply with a toast, so the demo never dead-ends. The top bar shows **Live** or **Demo** so it is always clear which mode is running. Replies are trimmed to the last 8 turns, and 400 tokens max, to stay inside a free tier.
+
+### Think mode
+
+The **Think** button in the composer means something in both paths:
+
+- **Demo:** it adds a 1.5 s pause before the canned reply, nothing else.
+- **Live:** it appends a deliberation section to the system prompt — decide what is asked, which ladder level applies and the single next step, then answer in the normal shape. The section is *additive*: the base manifest is still sent first and in full, and the rules say explicitly that thinking never softens a safety rule or lowers an escalation level. Tests assert every safety rule and every ladder level survives the toggle.
+- **Optional `reasoning_effort`:** a separate switch in **Settings → AI backend**, off by default. When it is on *and* Think is on, the request also sends `reasoning_effort: low`, raises `max_tokens` to 800 and extends the stall guard to 45 s, because reasoning tokens are billed against the token budget. It stays opt-in because a strict OpenAI-compatible gateway rejects unknown fields with a 400; no host is listed in `REASONING_HOSTS` until it has been verified against the live API.
 
 `src/lib/qwen.ts` holds the client (SSE parsing, abort support, error messages). `npm run test:qwen` checks it offline with a mocked `fetch` and writes `test-results/junit.xml`.
 
@@ -222,7 +230,9 @@ The sidebar is now the whole product: **Chats**, **Check-in** and **Scheduled**.
 
 *Scheduled* is a real settings page: turn the daily check-in and the weekly check-up on or off, choose a time and (for the weekly one) a day. Nothing is stored as a timestamp — `src/lib/schedule.ts` computes the next occurrence from the clock, so it cannot go stale, and the page lists what is coming up and marks a check-in as due once its time has passed.
 
-*Check-in* gained the **weekly check-up**: days logged, average, streak, best and hardest day, said in a sentence, plus one note per week saved on this device. The note is keyed by the Sunday of that week, so a new week starts empty. Reminders are in-app only: nothing is emailed or pushed, and nothing here is compulsory.
+*Check-in* gained the **weekly check-up**: days logged, average, streak, best and hardest day, said in a sentence, plus one note per week saved on this device. The note is keyed by the Sunday of that week, so a new week starts empty. Reminders are in-app only for now, and nothing here is compulsory.
+
+*Scheduled* also has an **email reminder opt-in**: an address, a master switch and a choice of which reminder to send. Consent and address are stored on this device in `settings.reminders`, stamped with `agreedAt` so the card can show what was agreed and when, and **Withdraw** clears the address rather than leaving it behind switched off. There is no mail server in this build, so delivery starts when hosted accounts do — the card says that plainly instead of presenting a switch that sends nothing. Validation and the three opt-in states (`off`, `needs-email`, `ready`) are pure functions in `src/lib/notify.ts`, covered by `npm run test:notify`.
 
 ### The follow-up pills read the conversation
 

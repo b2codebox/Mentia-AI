@@ -7,6 +7,7 @@ import { DemoGuide } from './components/DemoGuide';
 import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
+import { MentiaIconDefs } from './components/MentiaIcon';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { VoiceOverlay } from './components/VoiceOverlay';
@@ -79,6 +80,7 @@ export default function App() {
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-canvas text-ink lg:bg-shell">
+      <MentiaIconDefs />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>

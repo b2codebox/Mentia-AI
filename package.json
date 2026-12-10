@@ -15,6 +15,7 @@
     "test:ui": "node scripts/check-ui.mjs",
     "test:schedule": "node scripts/check-schedule.mjs",
     "test:voice": "node scripts/check-voice.mjs",
+    "test:notify": "node scripts/check-notify.mjs",
     "manifest:doc": "node scripts/build-manifest.mjs",
     "test:manifest": "node scripts/check-manifest.mjs"
   },
