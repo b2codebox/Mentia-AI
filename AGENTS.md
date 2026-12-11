@@ -114,8 +114,16 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - External services and helplines live in `SUPPORT` in the same file, shown by `FindHelp.tsx`. They are not partners and must not be presented as such; state each service's age limit; keep links `no-referrer`. Re-verify and update `SUPPORT_CHECKED` before any real use.
 - The room is always labelled a prototype: no counsellor is connected, it is not monitored, and nobody is alerted. Keep that copy in all three steps; the crisis card already says the same thing and the two must not disagree.
 - A message sent in the room stays local and is marked "Not delivered — prototype". Do not add a fake human reply; the example first message stays labelled "not from a real person".
-- Video is a picture of a call (`VideoCallPreview.tsx`), shown for every role but locked (lock icon, disabled) unless the role has `video: true`; chat stays the default. It must not request the camera or microphone, and must keep saying it is a prototype. The other side is the recording `public/video/consultation.mp4` (supplied by the user), labelled "Pre-recorded example · not a live person"; keep that label, give it no name, and keep the drawn avatars everywhere else.
+- Video is a picture of a call (`VideoCallPreview.tsx`), shown for every role but locked (lock icon, disabled) unless the role has `video: true`; chat stays the default. It must not request the camera or microphone, and must keep saying "Demo call" (one short line, no banner, no role or timer chip on the video). The other side is the recording `public/video/consultation.mp4` (supplied by the user), labelled "Pre-recorded example · not a live person"; keep that label, give it no name, and keep the drawn avatars everywhere else.
 - The entry (`PersonEntry`) is Mentia-only and sits under the composer. It must not auto-send or auto-open the room.
+
+## Professional sign-up (demo)
+
+- "Register as a professional" in the account menu opens `ProRegister.tsx` (account → licence → Digital ID → done); once registered the row reads "Professional dashboard" and opens `ProDashboard.tsx`, a full-screen view over the app. Logic is pure in `src/lib/pro.ts`; `npm run test:pro` covers it.
+- It is a standalone demo, not connected to the user side: requests are `SAMPLE_REQUESTS` (labelled **Sample**, initial + age only, no crisis content), never real handoffs. "Take call" opens a drawn call screen labelled "Demo call · not a real person" that never requests the camera or microphone.
+- The ID check is a generic, made-up "Digital ID" (timed animation, `VERIFY_STEPS`). Do not name or brand a real government eID scheme. Keep "Demo · nothing is checked" on the ID and done steps.
+- Roles come from `ROLES`, so only licensed roles can register. "Auto-fill demo details" uses a made-up person on `example.com`.
+- Only the profile is stored (`mentia-demo:pro`); `profileFrom()` drops the password and `deleteEverything()` clears it. **Log out** on the dashboard also clears it, so the menu goes back to "Register as a professional" and the sign-up can be shown again in every demo.
 
 ## Region
 
@@ -125,7 +133,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 ## Plans
 
-- Free, Plus ($20, students $5) and Pro ($100) live in `PLANS` in `src/config.ts`; the screen is `PlansModal.tsx`, opened from the account menu. Choosing one only sets `settings.plan`: no payment, nothing gated.
+- Free, Plus ($20, students $5) and Pro ($100) live in `PLANS` in `src/config.ts`; the screen is `PlansModal.tsx`, opened from the account menu. Choosing one only sets `settings.plan`: no payment, nothing gated. Free lists the core features, with video calls capped at 30 minutes; Plus adds the advanced thinking model and weekly mood summary, Pro adds advanced coding models, and both lift limits. All of it is copy only: nothing is enforced.
 - Crisis help and emergency numbers are never part of a paid plan, and the screen says so.
 
 ## Ethics

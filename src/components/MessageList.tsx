@@ -53,16 +53,20 @@ export function MessageList({ chat }: { chat: Chat }) {
                 <span className="h-px flex-1 bg-line" aria-hidden />
               </div>
             )}
-            <Message
-              message={m}
-              streaming={m.id === streamingId}
-              showEmotion={isMentia}
-              showSafety={isMentia && m.id === firstAssistant}
-              // Chat/Work have no emotion chip, so a reply is matched to the
-              // message that prompted it: that is what the offer pill reads.
-              userPrompt={[...chat.messages.slice(0, i)].reverse().find((p) => p.role === 'user')?.content}
-              turnIndex={chat.messages.slice(0, i).filter((p) => p.role === 'assistant' && !p.carriedFrom).length}
-            />
+            {/* A live reply exists, empty, before its first word arrives.
+                "Thinking…" below stands for it until then. */}
+            {!(thinking && m.id === streamingId && !m.content) && (
+              <Message
+                message={m}
+                streaming={m.id === streamingId}
+                showEmotion={isMentia}
+                showSafety={isMentia && m.id === firstAssistant}
+                // Chat/Work have no emotion chip, so a reply is matched to the
+                // message that prompted it: that is what the offer pill reads.
+                userPrompt={[...chat.messages.slice(0, i)].reverse().find((p) => p.role === 'user')?.content}
+                turnIndex={chat.messages.slice(0, i).filter((p) => p.role === 'assistant' && !p.carriedFrom).length}
+              />
+            )}
           </Fragment>
         ))}
         {thinking && (

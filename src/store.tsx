@@ -8,6 +8,7 @@ import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
+import type { ProProfile } from './lib/pro';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
 import { browserRegion, lookupRegion, resolveRegion, type Region } from './lib/region';
 import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
@@ -56,6 +57,12 @@ interface Store {
   demoOpen: boolean;
   plansOpen: boolean;
   setPlansOpen: (open: boolean) => void;
+  /** Demo professional account. Made-up, local only, never holds a password. */
+  pro: ProProfile | null;
+  setPro: (p: ProProfile | null) => void;
+  /** Which professional screen is open, if any. */
+  proScreen: 'register' | 'dashboard' | null;
+  setProScreen: (s: 'register' | 'dashboard' | null) => void;
   /** The "Talk to a person" dialog: choose, consent, prototype room. */
   personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
@@ -223,6 +230,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [pro, setPro] = useState<ProProfile | null>(() => load('pro', null));
+  const [proScreen, setProScreen] = useState<'register' | 'dashboard' | null>(null);
   const [personOpen, setPersonOpen] = useState(false);
   const [personRole, setPersonRole] = useState<RoleId | null>(null);
   const [demo, setDemo] = useState<Demo | null>(null);
@@ -278,6 +287,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [settings.region]);
   useEffect(() => save('reviews', reviews), [reviews]);
   useEffect(() => save('projects', projects), [projects]);
+  useEffect(() => (pro ? save('pro', pro) : remove('pro')), [pro]);
   useEffect(() => save('mode', mode), [mode]);
   useEffect(() => save('model', model), [model]);
   useEffect(() => save('sidebarCollapsed', sidebarCollapsed), [sidebarCollapsed]);
@@ -782,6 +792,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     abortRef.current?.abort();
     abortRef.current = null;
     setDemo(null);
+    setPro(null);
+    setProScreen(null);
     setChats([]);
     setMoods([]);
     setProjects([]);
@@ -890,6 +902,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     demoOpen,
     plansOpen,
     setPlansOpen,
+    pro,
+    setPro,
+    proScreen,
+    setProScreen,
     personOpen,
     voiceOpen,
     sidebarCollapsed,

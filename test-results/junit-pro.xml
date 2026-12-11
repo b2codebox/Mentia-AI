@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<testsuite name="pro" tests="26" failures="0">
+  <testcase name="auto-fill passes the account step"></testcase>
+  <testcase name="auto-fill passes the licence step"></testcase>
+  <testcase name="auto-fill uses a reserved example domain"></testcase>
+  <testcase name="an empty form is rejected"></testcase>
+  <testcase name="a licence from the wrong country is rejected"></testcase>
+  <testcase name="a malformed licence is rejected"></testcase>
+  <testcase name="a future licence year is rejected"></testcase>
+  <testcase name="the stored profile has no password"></testcase>
+  <testcase name="the stored profile is verified"></testcase>
+  <testcase name="every registrable role is licensed"></testcase>
+  <testcase name="verification has the four demo stages"></testcase>
+  <testcase name="every request is labelled a sample"></testcase>
+  <testcase name="requests carry no full names"></testcase>
+  <testcase name="requests are teens (13–18)"></testcase>
+  <testcase name="request ids are unique"></testcase>
+  <testcase name="no sample request is a crisis"></testcase>
+  <testcase name="average wait is rounded minutes"></testcase>
+  <testcase name="call clock formats mm:ss"></testcase>
+  <testcase name="registration says it is a demo"></testcase>
+  <testcase name="registration has one-click auto-fill"></testcase>
+  <testcase name="dashboard says requests are samples"></testcase>
+  <testcase name="call screen says it is not a real person"></testcase>
+  <testcase name="call screen never asks for camera or mic"></testcase>
+  <testcase name="the account menu offers registration"></testcase>
+  <testcase name="log out forgets the account so sign-up can be replayed"></testcase>
+  <testcase name="deleting everything removes the pro account"></testcase>
+</testsuite>

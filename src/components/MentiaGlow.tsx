@@ -29,7 +29,7 @@ export function MentiaGlow({
     <span className={cx('relative block rounded-full', className)}>
       {/* halo: same gradient, blurred, sitting behind the crisp ring */}
       <span
-        className={cx('pointer-events-none absolute -inset-0.5 rounded-full mentia-glow opacity-90', halo)}
+        className={cx('pointer-events-none absolute -inset-0.5 rounded-full mentia-glow mentia-halo', halo)}
         aria-hidden
       />
       {/* the ring itself */}

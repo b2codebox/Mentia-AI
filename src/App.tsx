@@ -6,6 +6,8 @@ import { CheckinView } from './components/CheckinView';
 import { DemoGuide } from './components/DemoGuide';
 import { DemoPlayer } from './components/DemoPlayer';
 import { PlansModal } from './components/PlansModal';
+import { ProDashboard } from './components/ProDashboard';
+import { ProRegister } from './components/ProRegister';
 import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
@@ -104,6 +106,8 @@ export default function App() {
 
       <SettingsModal />
       <PersonHandoff />
+      <ProRegister />
+      <ProDashboard />
       <DemoGuide />
       <VoiceOverlay />
       <Toast />

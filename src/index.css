@@ -198,12 +198,32 @@
     #fcb5eb,
     #feec8b
   );
-  animation: glow-turn 9s linear infinite;
+  animation: glow-turn 4s linear infinite;
 }
 
 @keyframes glow-turn {
   to {
     --glow-angle: 560deg;
+  }
+}
+
+/* The halo also breathes, so the movement reads at a glance. Declared after
+   .mentia-glow so this `animation` wins on the element that has both. */
+.mentia-halo {
+  animation:
+    glow-turn 4s linear infinite,
+    glow-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.07, 1.22);
   }
 }
 

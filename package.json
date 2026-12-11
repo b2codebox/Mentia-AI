@@ -17,6 +17,7 @@
     "test:voice": "node scripts/check-voice.mjs",
     "test:notify": "node scripts/check-notify.mjs",
     "test:demos": "node scripts/check-demos.mjs",
+    "test:pro": "node scripts/check-pro.mjs",
     "manifest:doc": "node scripts/build-manifest.mjs",
     "test:manifest": "node scripts/check-manifest.mjs"
   },

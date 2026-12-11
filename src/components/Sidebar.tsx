@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  BadgeCheck,
   CalendarCheck,
   HelpCircle,
   LogOut,
@@ -154,7 +155,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
 }
 
 function AccountMenu({ collapsed }: { collapsed: boolean }) {
-  const { openSettings, showToast, setDemoOpen, setPlansOpen, settings } = useStore();
+  const { openSettings, showToast, setDemoOpen, setPlansOpen, settings, pro, setProScreen } = useStore();
   const plan = planName(settings.plan);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -185,6 +186,9 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         </button>
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setPlansOpen(true); }}>
           <Sparkles size={18} aria-hidden /> Upgrade plan
+        </button>
+        <button role="menuitem" data-demo="pro-register" className="menu-item" onClick={() => { setOpen(false); setProScreen(pro ? 'dashboard' : 'register'); }}>
+          <BadgeCheck size={18} aria-hidden /> {pro ? 'Professional dashboard' : 'Register as a professional'}
         </button>
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setDemoOpen(true); }}>
           <HelpCircle size={18} aria-hidden /> Help
