@@ -12,7 +12,7 @@ const { createOneShot } = await import(`${root}/src/lib/oneShot.ts`);
 const { HANDOFFS, handoffFor, handoffOpener } = await import(`${root}/src/data/followUps.ts`);
 const { buildHandoffChat } = await import(`${root}/src/lib/handoff.ts`);
 const { MODELS, DEFAULT_MODEL, isKnownModel, isMentiaModel } = await import(`${root}/src/config.ts`);
-const { revealSupport, SUPPORT_FLASH_CLASS } = await import(`${root}/src/lib/revealSupport.ts`);
+const { MENTIA_TITLES, chatTitle, mentiaTitle, titleFrom } = await import(`${root}/src/lib/utils.ts`);
 const { FOLLOW_UPS, followUpFor } = await import(`${root}/src/data/followUps.ts`);
 const { analyse } = await import(`${root}/src/lib/lexicon.ts`);
 const { mentiaReply, detectCategory } = await import(`${root}/src/data/responses.ts`);
@@ -104,7 +104,8 @@ check('no disabled placeholder rows remain', MODELS.every((m) => !('disabled' in
   check('carried messages are marked read-only history', chat.messages.every((m) => m.carriedFrom === 'chat'));
   check('nothing is auto-sent as a Mentia reply', !chat.messages.some((m) => m.role === 'assistant' && !m.carriedFrom));
   check('the carried reply names the feeling', chat.messages.find((m) => m.role === 'assistant')?.emotion?.label === 'Sadness');
-  check('the chat is titled from what they said', chat.title.includes('3/10'), chat.title);
+  check('the handoff title does not repeat their words', !/3\/10|exam|sad/i.test(chat.title), chat.title);
+  check('the handoff title comes from the discreet list', MENTIA_TITLES.includes(chat.title), chat.title);
   check('the opener keeps their own words', opener.includes('3/10'), opener);
   check('the opener is editable, not a canned line', opener !== HANDOFFS.sadness.opener);
   check('the opener does not accuse them', !/you('| a)re being sarcastic/i.test(opener));
@@ -117,6 +118,36 @@ check('no disabled placeholder rows remain', MODELS.every((m) => !('disabled' in
   check('the resumed reply asks something specific', /\?/.test(first.content));
   // A short opener with nothing to say falls back instead of "ok. I'd like to…".
   check('a too-short message falls back to the generic opener', handoffOpener('ok', 'sadness') === HANDOFFS.sadness.opener);
+}
+
+// --- Mentia chat titles stay discreet ---------------------------------------
+// The sidebar is on screen. A title built from the first message can put a
+// crisis disclosure there, so a Mentia chat must never quote the person.
+{
+  const storeSrc = readFileSync(`${root}/src/store.tsx`, 'utf8');
+  check(
+    'a new Mentia chat uses the discreet title helper',
+    /title: chatTitle\(mode, trimmed/.test(storeSrc),
+    'send() still builds a title from the message',
+  );
+  check(
+    'the ask-first chat is discreet too',
+    /title: chatTitle\(mode, title,/.test(storeSrc),
+    'askFirst() builds a title from its argument',
+  );
+  check(
+    'every Mentia title is short and neutral',
+    MENTIA_TITLES.every((t) => t.length <= 24 && !/suicid|kill|die|abuse|bully|harm|exam|school|mum|dad|hate/i.test(t)),
+    MENTIA_TITLES.join(' | '),
+  );
+  check('the Mentia titles rotate', mentiaTitle(0) !== mentiaTitle(1) && mentiaTitle(MENTIA_TITLES.length) === mentiaTitle(0));
+  check('a negative index still names a title', !!mentiaTitle(-7));
+  check('Chat keeps the first words so its rows stay readable', chatTitle('chat', 'Write or edit') === 'Write or edit');
+  check('Work keeps the first words', chatTitle('work', 'Plan a 45-minute lesson on fractions') === titleFrom('Plan a 45-minute lesson on fractions'));
+  check('a long Chat title is trimmed, not dropped', chatTitle('chat', 'x'.repeat(80)).length === 37, String(chatTitle('chat', 'x'.repeat(80)).length));
+  check('an empty Chat message still gets a title', chatTitle('chat', '   ') === 'New chat');
+  check('a Mentia title never depends on the message', chatTitle('mentia', 'I want to kill myself') === chatTitle('mentia', 'hi'));
+  check('a crisis sentence cannot reach the Mentia title', !chatTitle('mentia', 'I want to kill myself', 2).toLowerCase().includes('kill'));
 }
 
 // --- detection stays internal -----------------------------------------------
@@ -255,74 +286,25 @@ check(
 check('handoff pill has a visible focus ring', /focus-visible:outline/.test(messageSrc));
 check('glow colour stops at the ring (no fill over the text)', /bg-surface/.test(glowSrc));
 
-// --- "Get support now" ------------------------------------------------------
-const makeDoc = ({ present = true, reduce = false, heading = true } = {}) => {
-  const calls = { scroll: null, focus: [], classes: [], timers: [] };
-  const headingEl = {
-    focus: (o) => calls.focus.push(['heading', o]),
-    setAttribute: (n, v) => calls.focus.push(['attr', n, v]),
-  };
-  const wrap = {
-    scrollIntoView: (o) => { calls.scroll = o; },
-    classList: {
-      add: (c) => calls.classes.push(['add', c]),
-      remove: (c) => calls.classes.push(['remove', c]),
-    },
-    querySelector: (sel) => (heading ? (sel === 'h3' ? headingEl : null) : null),
-    focus: (o) => calls.focus.push(['wrap', o]),
-    setAttribute: (n, v) => calls.focus.push(['attr', n, v]),
-  };
-  const doc = { getElementById: (id) => (present && id === 'support-m1' ? wrap : null) };
-  const win = {
-    matchMedia: (q) => ({ matches: reduce && /reduce/.test(q) }),
-    setTimeout: (fn, ms) => { calls.timers.push([fn, ms]); return 1; },
-  };
-  return { doc, win, calls };
-};
-
-{
-  const { doc, win, calls } = makeDoc();
-  const ok = revealSupport('m1', doc, win);
-  check('support button finds the card', ok === true);
-  check('support button scrolls to the card', !!calls.scroll, 'no scroll call');
-  check('support scrolls minimally, not by centre', calls.scroll?.block === 'nearest', JSON.stringify(calls.scroll));
-  check('support flashes the card', calls.classes.some(([k, c]) => k === 'add' && c === SUPPORT_FLASH_CLASS), JSON.stringify(calls.classes));
-  check('the flash is removed again', calls.timers.length === 1 && calls.timers[0][1] > 500, JSON.stringify(calls.timers.map((t) => t[1])));
-  check('focus goes to the card heading', calls.focus.some(([k]) => k === 'heading'), JSON.stringify(calls.focus));
-  check('focus does not re-scroll the page', calls.focus.some(([k, o]) => k === 'heading' && o?.preventScroll === true));
-  check('heading is made focusable', calls.focus.some(([k, n, v]) => k === 'attr' && n === 'tabindex' && v === '-1'));
-}
-
-{
-  const { doc, win } = makeDoc({ reduce: true });
-  revealSupport('m1', doc, win);
-  // scroll options captured on the previous case; re-run to read them here
-  const reduced = makeDoc({ reduce: true });
-  revealSupport('m1', reduced.doc, reduced.win);
-  check('reduced motion scrolls without smoothing', reduced.calls.scroll?.behavior === 'auto', JSON.stringify(reduced.calls.scroll));
-}
-
-{
-  const { doc, win, calls } = makeDoc({ heading: false });
-  const ok = revealSupport('m1', doc, win);
-  check('a card without a heading still focuses the card', ok && calls.focus.some(([k]) => k === 'wrap'), JSON.stringify(calls.focus));
-}
-
-{
-  const { doc, win } = makeDoc({ present: false });
-  check('a missing card reports failure instead of doing nothing', revealSupport('m1', doc, win) === false);
-}
-
+// --- crisis: one action, not a directory ------------------------------------
 const crisisSrc = read('src/components/CrisisCard.tsx');
-check('emergency numbers are tappable', (crisisSrc.match(/href=\{`tel:/g) || []).length === 1 && /EMERGENCY_NUMBERS/.test(crisisSrc));
-check('all four numbers are offered', ['112', '911', '999', '000'].every((n) => crisisSrc.includes(`number: '${n}'`)));
-check('dial links are labelled for screen readers', /aria-label=\{`Call \$\{n.number\}/.test(crisisSrc));
-check('the card still says nobody is alerted', /not monitored/i.test(crisisSrc));
-
 check(
-  'the pill shows a fallback message when the card is missing',
-  /Support card unavailable[\s\S]{0,80}112/.test(messageSrc),
-  'no fallback toast',
+  'one number is the primary action',
+  /href=\{`tel:\$\{PRIMARY\.number\}`\}/.test(crisisSrc) && /Call \{PRIMARY\.number\}/.test(crisisSrc),
+  'no single call button',
+);
+check('all four numbers are still offered', ['112', '911', '999', '000'].every((n) => crisisSrc.includes(`number: '${n}'`)));
+check(
+  'the extra numbers sit behind "More numbers"',
+  /<details/.test(crisisSrc) && /More numbers/.test(crisisSrc),
+  'extras are not in a disclosure',
+);
+check('dial links are labelled for screen readers', /aria-label=\{`Call \$\{n\.number\}/.test(crisisSrc));
+check('the card still says nobody is alerted', /not monitored/i.test(crisisSrc));
+check(
+  'a crisis reply shows the card and no jump pill',
+  followUpFor({ label: 'Urgent distress', intensity: 'high' }) === undefined,
+  'a crisis pill would duplicate the card',
 );
 
 // --- the pill is not offered twice for the same thing ----------------------
@@ -335,10 +317,6 @@ check(
   'the guard only applies to pills that send text',
   /!!rawFollowUp\?\.prompt/.test(messageSrc),
   'crisis action would be hidden',
-);
-check(
-  'the crisis pill has no prompt, so it stays available',
-  Object.values(FOLLOW_UPS).filter((f) => f.action === 'support').every((f) => f.prompt === undefined),
 );
 {
   // Simulate the conversation: pill clicked, so the next assistant reply must not
@@ -382,6 +360,38 @@ check(
   /@media \(prefers-reduced-motion: reduce\) \{\s*\.breath-move \{\s*transition-duration: var\(--breath-ms, 4s\) !important;/.test(cssSrc),
   'no !important override for .breath-move',
 );
+
+// --- light-mode text contrast -----------------------------------------------
+// --subtle carries real labels (chart ticks, timestamps, placeholders), so it
+// must clear AA on every surface it sits on, not only on white.
+{
+  const light = cssSrc.slice(cssSrc.indexOf(':root'), cssSrc.indexOf('.dark'));
+  const readVar = (name) => {
+    const m = light.match(new RegExp(`--${name}:\\s*(\\d+) (\\d+) (\\d+);`));
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+  };
+  const channel = (v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const lum = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const subtle = readVar('subtle');
+  const measured = ['canvas', 'surface', 'sidebar'].map((name) => [name, ratio(subtle, readVar(name))]);
+  check(
+    'light --subtle meets AA on every surface it sits on',
+    measured.every(([, r]) => r >= 4.5),
+    measured.map(([n, r]) => `${n} ${r.toFixed(2)}:1`).join(', '),
+  );
+  check(
+    'light --subtle stays quieter than the body text',
+    ratio(subtle, readVar('surface')) < ratio(readVar('ink'), readVar('surface')),
+    'subtle must not read as a second ink',
+  );
+}
 
 // --- report -----------------------------------------------------------------
 const failed = results.filter((r) => !r.ok).length;

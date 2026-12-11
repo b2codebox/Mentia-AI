@@ -11,7 +11,7 @@
 
 import { FOLLOW_UPS } from '../data/followUps.ts';
 
-export const MANIFEST_VERSION = '1.3.0';
+export const MANIFEST_VERSION = '1.3.1';
 
 export interface ChangelogEntry {
   version: string;
@@ -20,6 +20,11 @@ export interface ChangelogEntry {
 }
 
 export const MANIFEST_CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.3.1',
+    date: '2026-12-10',
+    note: 'Renamed the stress follow-up button to a complete phrase, so the list of buttons reads as sentences.',
+  },
   {
     version: '1.3.0',
     date: '2026-12-10',

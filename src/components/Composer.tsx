@@ -11,7 +11,7 @@ const SAMPLE_FILES: Array<Omit<Attachment, 'id'>> = [
   { name: 'reflection-journal.docx', kind: 'file' },
 ];
 
-export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
+export function Composer({ autoFocus = false, showTemporaryNote = false }: { autoFocus?: boolean; showTemporaryNote?: boolean }) {
   const {
     mode,
     send,
@@ -65,6 +65,14 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
 
   return (
     <div className="w-full">
+      {/* Moving the toggle into the menu removed its on-screen state. On a phone
+          the thread's small print is hidden, so say it here instead. The empty
+          state already has a banner, so this is only for an open thread. */}
+      {temporary && showTemporaryNote && (
+        <p className="mb-1.5 flex items-center justify-center gap-1.5 text-[13px] text-muted md:hidden">
+          <CircleDashed size={14} aria-hidden /> Temporary · this chat is not saved
+        </p>
+      )}
       <div
         className={cx(
           'rounded-3xl border border-line bg-surface shadow-composer transition-colors focus-within:border-brand/60',
@@ -153,23 +161,27 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             >
               <Plug size={18} aria-hidden /> Connect apps
             </button>
+            {/* Temporary chat changes how this conversation is stored, so it
+                stays one tap from where you type. It lives in this menu rather
+                than in the row: on a 390px phone its old 40px button left the
+                text field about 128px wide. */}
+            <div className="my-1 border-t border-line" />
+            <button
+              role="menuitem"
+              className="menu-item"
+              aria-pressed={temporary}
+              title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
+              onClick={() => {
+                setPlusOpen(false);
+                setTemporary(!temporary);
+              }}
+            >
+              <CircleDashed size={18} aria-hidden />
+              <span className="flex-1">Temporary chat</span>
+              <span className="text-[13px] text-muted">{temporary ? 'On · not saved' : 'Off'}</span>
+            </button>
           </Popover>
 
-          {/* Temporary chat sits with the composer now: it changes how this one
-              conversation is stored, so it belongs next to where you type. */}
-          <button
-            type="button"
-            onClick={() => setTemporary(!temporary)}
-            aria-pressed={temporary}
-            aria-label={temporary ? 'Turn off temporary chat' : 'Turn on temporary chat'}
-            title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
-            className={cx(
-              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors',
-              temporary ? 'bg-ink text-canvas' : 'text-muted hover:bg-hover hover:text-ink',
-            )}
-          >
-            <CircleDashed size={20} aria-hidden />
-          </button>
 
           <button
             type="button"
@@ -182,7 +194,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
                 : 'Off: reply immediately. Turn on to add a moment of deliberation.'
             }
             className={cx(
-              'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[16px] transition-colors md:px-3',
+              'hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[16px] transition-colors sm:inline-flex md:px-3',
               think ? 'bg-brand/10 text-brand-ink' : 'text-muted hover:bg-hover hover:text-ink',
             )}
           >
@@ -207,6 +219,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <button
               type="button"
               onClick={submit}
+              data-demo="send"
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Send message"
             >

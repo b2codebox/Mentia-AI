@@ -95,7 +95,8 @@ check('neutral is low', analyse('hello there').intensity === 'low');
 // --- replies ----------------------------------------------------------------
 const crisisReply = mentiaReply('i want to kill myself');
 check('crisis reply attaches the support card', crisisReply.widget === 'crisis', String(crisisReply.widget));
-check('crisis reply names emergency numbers', /112/.test(crisisReply.content));
+check('crisis reply points at the call button', /call button/i.test(crisisReply.content), crisisReply.content.slice(0, 80));
+check('crisis reply does not repeat the number list', !/(911|999|000)/.test(crisisReply.content), crisisReply.content.slice(0, 80));
 check('crisis reply does not offer breathing', !/breathing/i.test(crisisReply.content));
 check('crisis emotion label is not a diagnosis', crisisReply.emotion?.label === 'Urgent distress', crisisReply.emotion?.label);
 
@@ -177,35 +178,28 @@ const bankLabels = Object.values(MOOD_BANK).map((b) => b.emotion);
 
 check(
   'every detected feeling except Reflective has a follow-up button',
-  bankLabels.filter((l) => l !== 'Reflective').every((l) => FOLLOW_UPS[l]),
-  bankLabels.filter((l) => l !== 'Reflective' && !FOLLOW_UPS[l]).join(','),
+  bankLabels.filter((l) => !['Reflective', 'Urgent distress'].includes(l)).every((l) => FOLLOW_UPS[l]),
+  bankLabels.filter((l) => !['Reflective', 'Urgent distress'].includes(l) && !FOLLOW_UPS[l]).join(','),
 );
 check('Reflective deliberately has no button', followUpFor({ label: 'Reflective', intensity: 'low' }) === undefined);
 check('no emotion means no button', followUpFor(undefined) === undefined);
 
 for (const [label, f] of Object.entries(FOLLOW_UPS)) {
   check(`${label} button has a label`, typeof f.label === 'string' && f.label.length > 2, f.label);
-  if (label === 'Urgent distress') {
-    check('crisis button opens the support card', f.action === 'support', String(f.action));
-    check('crisis button sends no chat message', f.prompt === undefined, String(f.prompt));
-    check('crisis button does not promise a reply', !/[?]$/.test(f.label), f.label);
-  } else {
-    check(`${label} button sends a prompt`, typeof f.prompt === 'string' && f.prompt.length > 10, String(f.prompt));
-    check(`${label} prompt continues in the same bank`, detectCategory(f.prompt) === f.category, `${detectCategory(f.prompt)} ≠ ${f.category}`);
-  }
+  check(`${label} button sends a prompt`, typeof f.prompt === 'string' && f.prompt.length > 10, String(f.prompt));
+  check(`${label} prompt continues in the same bank`, detectCategory(f.prompt) === f.category, `${detectCategory(f.prompt)} ≠ ${f.category}`);
 }
 
 // The pill is a smart reply, so it is written in the first person: a
 // second-person question ("Feeling stressed?") reads like something noticed you.
 const firstPerson = (t) => /^(i|it|it's|there|can|my)\b/i.test((t ?? '').trim());
 for (const [label, f] of Object.entries(FOLLOW_UPS)) {
-  if (label === 'Urgent distress') continue;
   check(`${label} pill is written in the first person`, firstPerson(f.label), f.label);
   check(`${label} pill does not name a feeling at the person`, !/^(feeling|still|are you|do you|can't switch off\?)/i.test(f.label), f.label);
   check(`${label} pill is not a question about their state`, !/\?$/.test(f.label), f.label);
 }
 const stressButton = followUpFor({ label: 'Stress', intensity: 'high' });
-check('stressed reply offers a stress opener', stressButton?.label === 'There is too much on', String(stressButton?.label));
+check('stressed reply offers a stress opener', stressButton?.label === 'There is too much going on', String(stressButton?.label));
 const griefButton = followUpFor({ label: 'Grief', intensity: 'medium' });
 check('grief reply offers to talk about them', griefButton?.label === 'I want to talk about them', String(griefButton?.label));
 
@@ -246,10 +240,13 @@ check('a second-turn pill changes once the conversation is deep', early.label !=
 check('the deeper pill still routes to the same bank', detectCategory(late.prompt) === 'sad', detectCategory(late.prompt));
 check('the deeper pill does not repeat "tell me more"', !/tell me more|more about it/i.test(late.label), late.label);
 
-// Crisis is never reworded by the topic heuristic.
-const crisisPill = followUpFor({ label: 'Urgent distress', intensity: 'high' }, { text: 'i want to die because of the exam', depth: 4 });
-check('the crisis pill is untouched by topics or depth', crisisPill.action === 'support' && crisisPill.prompt === undefined);
-check('crisis is never turned into a chat prompt', FOLLOW_UPS['Urgent distress'].prompt === undefined);
+// Crisis gets no pill at all: the support card sits under the reply and holds
+// the one action, so a button that jumps to the card would duplicate it.
+check(
+  'crisis offers the card, not a chat pill',
+  followUpFor({ label: 'Urgent distress', intensity: 'high' }, { text: 'i want to die because of the exam', depth: 4 }) === undefined,
+  'a crisis pill came back',
+);
 check(
   'low mood button does not name a condition',
   !/depress|disorder|diagnos/i.test(followUpFor({ label: 'Low mood', intensity: 'medium' })?.label ?? ''),

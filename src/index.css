@@ -14,7 +14,8 @@
     --line: 224 214 196;
     --ink: 38 34 28;
     --muted: 94 85 72;
-    --subtle: 122 112 96;
+    /* 112,102,87 clears AA (4.5:1) on canvas, surface and sidebar. */
+    --subtle: 112 102 87;
     --brand: 36 112 91;
     --brand-ink: 28 94 76;
     --shell: 27 51 44;
@@ -175,25 +176,6 @@
 @media (prefers-reduced-motion: reduce) {
   .breath-move {
     transition-duration: var(--breath-ms, 4s) !important;
-  }
-}
-
-/* "Get support now" flashes the crisis card so the jump is visible even when the
-   card is already on screen. Colour is a red-tinted ring, not a fill, so nothing
-   obscures the emergency numbers. */
-.support-flash {
-  animation: support-flash 1.5s ease-out;
-}
-
-@keyframes support-flash {
-  0% {
-    box-shadow: 0 0 0 0 rgb(220 38 38 / 0);
-  }
-  15% {
-    box-shadow: 0 0 0 3px rgb(220 38 38 / 0.55);
-  }
-  100% {
-    box-shadow: 0 0 0 3px rgb(220 38 38 / 0);
   }
 }
 

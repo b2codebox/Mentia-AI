@@ -53,8 +53,10 @@ export function TopBar() {
         </div>
       </header>
 
-      {/* mobile: segmented tabs at the top, as on the phone in the design */}
-      <header className="flex shrink-0 items-center gap-1.5 px-3 pb-2 pt-[max(12px,env(safe-area-inset-top))] md:hidden">
+      {/* mobile: segmented tabs at the top, as on the phone in the design.
+          Opaque on purpose: the tabs are the top edge of the screen, and message
+          text must never read through the gutter around them. */}
+      <header className="relative z-10 flex shrink-0 items-center gap-1.5 bg-canvas px-3 pb-2 pt-[max(12px,env(safe-area-inset-top))] md:hidden">
         <button type="button" className="icon-btn -ml-1 h-11 w-9" onClick={() => setDrawerOpen(true)} aria-label="Open sidebar">
           <Menu size={21} aria-hidden />
         </button>

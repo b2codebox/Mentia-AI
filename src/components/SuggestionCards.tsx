@@ -22,7 +22,7 @@ export function SuggestionCards({ mode, onPick }: { mode: Mode; onPick: (s: Sugg
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="flex h-full w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left text-[15px] leading-snug text-ink transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-card md:min-h-[124px] md:flex-col md:items-start md:justify-between md:p-4"
+              className="flex h-full w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left text-[15px] leading-snug text-ink transition hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-card md:min-h-[100px] md:flex-col md:items-start md:justify-between md:p-3"
             >
               <span
                 className={cx(
