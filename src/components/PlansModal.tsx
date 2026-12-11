@@ -61,7 +61,7 @@ export function PlansModal() {
         </ul>
 
         <p className="mt-3 flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-[14px] font-medium">
-          <LifeBuoy size={17} aria-hidden className="shrink-0 text-red-600 dark:text-red-400" />
+          <LifeBuoy size={17} aria-hidden className="shrink-0 text-danger" />
           Emergency numbers and crisis help are free on every plan.
         </p>
         <p className="mt-2 text-[13px] text-muted">

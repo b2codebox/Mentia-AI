@@ -127,23 +127,23 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
       role="dialog"
       aria-modal="true"
       aria-label="Voice mode"
-      className="scroll-thin fixed inset-0 z-[70] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-canvas bg-backdrop px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-fade-in dark:bg-none"
+      className="scroll-thin fixed inset-0 z-[70] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-canvas bg-backdrop px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-modal-in dark:bg-none"
     >
       <div className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-[17px] font-medium">
           <MentiaMark size={22} /> Mentia AI voice
         </span>
-        <span className="rounded-full bg-surface/80 px-3 py-1 text-[14px] text-muted">Live · ElevenLabs hears and stores this call</span>
+        <span className="text-[14px] text-muted">Live · ElevenLabs hears and stores this call</span>
       </div>
 
       <div className="flex w-full flex-col items-center gap-6">
         {!crisis && (
           <div className="relative flex h-40 w-40 items-center justify-center">
             {/* Scaling sits on a wrapper so it does not fight the spin animation. */}
-            <span ref={halo} className="absolute inset-0 transition-transform duration-100 ease-out" aria-hidden>
+            <span ref={halo} className="absolute inset-0 transition-transform duration-200 ease-move" aria-hidden>
               <span className={cx('absolute inset-0 rounded-full bg-mentia-ring opacity-70 blur-xl', !reduced && active && 'animate-ring-spin')} />
             </span>
-            <span ref={core} className="relative flex h-32 w-32 items-center justify-center rounded-full bg-surface shadow-pop transition-transform duration-100 ease-out">
+            <span ref={core} className="relative flex h-32 w-32 items-center justify-center rounded-full bg-surface shadow-pop transition-transform duration-200 ease-move">
               <MentiaMark size={64} />
             </span>
           </div>

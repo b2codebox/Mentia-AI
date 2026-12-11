@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, Sparkles } from 'lucide-react';
 import { IMAGE_TITLES, gradientSvg } from '../lib/placeholder';
 import { useStore } from '../store';
+import { Reveal } from '../lib/Reveal';
 import { Modal } from './Modal';
+import { PreRenderedImage } from './Skeleton';
 
 export function ImagesPage() {
   const { showToast } = useStore();
@@ -35,10 +37,12 @@ export function ImagesPage() {
         <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {images.map((img, i) => (
             <li key={img.title}>
+              <Reveal delay={Math.min(i, 8) * 50}>
               <button type="button" onClick={() => setOpen(i)} className="group block w-full text-left" aria-label={`Open ${img.title}`}>
-                <img src={img.src} alt="" className="aspect-square w-full rounded-2xl object-cover shadow-card transition-transform group-hover:scale-[1.02]" />
+                <PreRenderedImage seed={i * 7 + 3} src={img.src} alt="" className="aspect-square w-full shadow-card transition-transform duration-200 ease-move group-hover:scale-[1.02]" />
                 <span className="mt-2 block truncate text-[15px]">{img.title}</span>
               </button>
+              </Reveal>
             </li>
           ))}
         </ul>
@@ -47,7 +51,7 @@ export function ImagesPage() {
       <Modal open={open !== null} onClose={() => setOpen(null)} title={open !== null ? images[open].title : 'Image'} className="sm:max-w-[760px]">
         {open !== null && (
           <div className="p-4 pt-3">
-            <img src={images[open].src} alt={`${images[open].title}, placeholder artwork`} className="mx-auto max-h-[62dvh] w-full rounded-2xl object-contain" />
+            <PreRenderedImage seed={open * 7 + 3} src={images[open].src} alt={`${images[open].title}, placeholder artwork`} className="mx-auto max-h-[62dvh] w-full" imgClassName="object-contain" />
             <div className="mt-3 flex items-center justify-between gap-2">
               <button type="button" className="pill-btn" onClick={() => setOpen((open - 1 + images.length) % images.length)} aria-label="Previous image">
                 <ChevronLeft size={18} aria-hidden /> Prev

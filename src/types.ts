@@ -132,6 +132,9 @@ export interface EmailReminders {
 
 export interface Settings {
   theme: 'light' | 'dark';
+  /** Phase 7 interface sounds. Opt-in experiment, default OFF. Absent in older
+   *  saved blobs reads as off — never half-on. See src/lib/uiSound.ts. */
+  uiSound?: boolean;
   language: string;
   customInstructions: string;
   aboutYou: string;

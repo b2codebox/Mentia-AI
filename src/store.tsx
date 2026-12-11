@@ -1,16 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
 import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
-import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
-import { DEFAULT_VOICE, envVoiceConfig } from './lib/elevenlabs';
+import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, proxyAIConfig, PROXY_API_KEY, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
+import { DEFAULT_VOICE, envVoiceConfig, proxyVoiceConfig, PROXY_VOICE_KEY } from './lib/elevenlabs';
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
+import type { ProProfile } from './lib/pro';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
 import { browserRegion, lookupRegion, resolveRegion, type Region } from './lib/region';
 import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
+import { playUiSound, setUiSoundEnabled } from './lib/uiSound';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
 import { spokenMessages, type SpokenTurn } from './lib/spoken';
@@ -56,6 +58,12 @@ interface Store {
   demoOpen: boolean;
   plansOpen: boolean;
   setPlansOpen: (open: boolean) => void;
+  /** Demo professional account. Made-up, local only, never holds a password. */
+  pro: ProProfile | null;
+  setPro: (p: ProProfile | null) => void;
+  /** Which professional screen is open, if any. */
+  proScreen: 'register' | 'dashboard' | null;
+  setProScreen: (s: 'register' | 'dashboard' | null) => void;
   /** The "Talk to a person" dialog: choose, consent, prototype room. */
   personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
@@ -140,6 +148,7 @@ const REMOVED_CHAT_TITLES = new Set([
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
+  uiSound: false,
   language: 'English',
   customInstructions: '',
   aboutYou: '',
@@ -164,7 +173,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return pruneChats(merged.filter((chat) => !REMOVED_CHAT_TITLES.has(chat.title.trim().toLocaleLowerCase())));
   });
 
-  useEffect(() => save('seedVersion', SEED_VERSION), []);
+  useEffect(() => { save('seedVersion', SEED_VERSION); } , []);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [mode, setModeState] = useState<Mode>(() => load('mode', 'chat'));
   const [model, setModel] = useState<ModelId>(() => {
@@ -180,7 +189,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // A build made with VITE_AI_API_KEY starts live. A key the user chose to
     // remember (localStorage) or typed in this tab (sessionStorage) wins.
     const seeded = envAIConfig();
-    const remembered = load<string>('aiKey', '');
+    const proxySeed = proxyAIConfig();
+    const rememberedRaw = load<string>('aiKey', '');
+    const remembered = rememberedRaw === PROXY_API_KEY ? '' : rememberedRaw;
     const ai = { ...DEFAULT_AI, ...(saved.ai ?? {}), ...seeded };
     // `schedule` arrived later than the first saved settings blobs: merge each
     // half so an older device gets defaults instead of undefined.
@@ -191,8 +202,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // `reminders` is newer still: an older blob has no opt-in at all, which
     // must read as "not opted in", never as a half-filled consent.
     const reminders = { ...DEFAULT_REMINDERS, ...(saved.reminders ?? {}) };
-    const rememberedVoice = load<string>('voiceKey', '');
+    const rememberedVoiceRaw = load<string>('voiceKey', '');
+    const rememberedVoice = rememberedVoiceRaw === PROXY_VOICE_KEY ? '' : rememberedVoiceRaw;
     const seededVoice = envVoiceConfig();
+    const proxyVoiceSeed = proxyVoiceConfig();
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
@@ -201,13 +214,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...DEFAULT_VOICE,
         ...(saved.voice ?? {}),
         ...seededVoice,
-        apiKey: rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
+        // Proxy seed only fills a blank key: a key the user typed wins.
+        ...(proxyVoiceSeed && !rememberedVoice && !loadSession('voiceKey') && !seededVoice.apiKey ? proxyVoiceSeed : {}),
+        apiKey:
+          proxyVoiceSeed && !rememberedVoice && !loadSession('voiceKey') && !seededVoice.apiKey
+            ? PROXY_VOICE_KEY
+            : rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
         remember: !!rememberedVoice && !loadSession('voiceKey'),
       },
       reminders,
       ai: {
         ...ai,
-        apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
+        // Proxy seed only fills a blank key; a typed/remembered key wins and
+        // stays direct. The sentinel is stripped again before any save.
+        ...(proxySeed && !remembered && !loadSession('aiKey') && !seeded.apiKey ? proxySeed : {}),
+        apiKey:
+          proxySeed && !remembered && !loadSession('aiKey') && !seeded.apiKey
+            ? PROXY_API_KEY
+            : remembered || loadSession('aiKey') || seeded.apiKey,
         remember: !!remembered && !loadSession('aiKey'),
       },
     };
@@ -223,6 +247,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [pro, setPro] = useState<ProProfile | null>(() => load('pro', null));
+  const [proScreen, setProScreen] = useState<'register' | 'dashboard' | null>(null);
   const [personOpen, setPersonOpen] = useState(false);
   const [personRole, setPersonRole] = useState<RoleId | null>(null);
   const [demo, setDemo] = useState<Demo | null>(null);
@@ -247,24 +273,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<number | null>(null);
 
   // ---- persistence -------------------------------------------------------
-  useEffect(() => save('chats', pruneChats(chats.filter((c) => !c.temporary))), [chats]);
+  useEffect(() => { if (!save('chats', pruneChats(chats.filter((c) => !c.temporary)))) showToast('Could not save on this device — changes last for this session only'); }, [chats]); // optimistic: UI already updated
   useEffect(() => {
     // Keys never go into the settings blob. Each lives either in
     // localStorage (opted in with "remember") or sessionStorage (tab only).
     save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' }, voice: { ...settings.voice, apiKey: '' } });
     const keep = (name: string, key: string, remember: boolean) => {
-      if (remember && key) {
-        save(name, key);
+      // Proxy sentinels are deployment flags, not credentials: never persist
+      // them (a returning device re-seeds from the build config instead).
+      const cleanKey = key === PROXY_API_KEY || key === PROXY_VOICE_KEY ? '' : key;
+      if (remember && cleanKey) {
+        save(name, cleanKey);
         removeSession(name);
-      } else {
-        saveSession(name, key);
+      } else if (cleanKey) {
+        saveSession(name, cleanKey);
         remove(name);
+      } else {
+        remove(name);
+        removeSession(name);
       }
     };
     keep('aiKey', settings.ai.apiKey, settings.ai.remember);
     keep('voiceKey', settings.voice.apiKey, settings.voice.remember);
   }, [settings]);
-  useEffect(() => save('moods', moods), [moods]);
+  useEffect(() => { if (!save('moods', moods)) showToast('Check-in could not be saved on this device'); }, [moods]);
+  useEffect(() => { save('reviews', reviews); } , [reviews]);
+  useEffect(() => { if (!save('projects', projects)) showToast('Project could not be saved on this device'); }, [projects]);
+  useEffect(() => { save('mode', mode); } , [mode]);
+  useEffect(() => { save('model', model); } , [model]);
+  useEffect(() => { save('sidebarCollapsed', sidebarCollapsed); } , [sidebarCollapsed]);
+  useEffect(() => {
+    if (pro) save('pro', pro);
+    else remove('pro');
+  }, [pro]);
   // Asked once, at load, so the request says nothing about what is on screen.
   // A region picked by hand means it is never made.
   useEffect(() => {
@@ -276,15 +317,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDetectedRegion(found);
     });
   }, [settings.region]);
-  useEffect(() => save('reviews', reviews), [reviews]);
-  useEffect(() => save('projects', projects), [projects]);
-  useEffect(() => save('mode', mode), [mode]);
-  useEffect(() => save('model', model), [model]);
-  useEffect(() => save('sidebarCollapsed', sidebarCollapsed), [sidebarCollapsed]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
   }, [settings.theme]);
+
+  // Phase 7: keep the sound module's gate in sync with the setting (default off).
+  useEffect(() => { setUiSoundEnabled(settings.uiSound === true); }, [settings.uiSound]);
 
   useEffect(
     () => () => {
@@ -345,6 +384,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearTimer();
         patchMessage(chatId, msgId, { content: acc, widget: reply.widget });
         setStreamingId(null);
+        if (reply.widget !== 'crisis' && !reply.escalated) playUiSound('receive');
       } else {
         patchMessage(chatId, msgId, { content: acc });
       }
@@ -442,6 +482,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setThinking(false);
         setStreamingId(null);
         patchMessage(chat.id, msgId, { content: full, widget: reply.widget });
+        if (reply.widget !== 'crisis' && !reply.escalated) playUiSound('receive');
       })
       .catch((err: unknown) => {
         window.clearTimeout(stall);
@@ -554,6 +595,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) return;
     if (streamingId) return;
+    playUiSound('send');
     const userMsg: Message = { id: uid(), role: 'user', content: trimmed, attachments: attachments.length ? attachments : undefined };
     let chat = view === 'chat' ? activeChat : null;
     // A playing demo writes its own replies: nothing is classified or sent.
@@ -782,6 +824,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     abortRef.current?.abort();
     abortRef.current = null;
     setDemo(null);
+    setPro(null);
+    setProScreen(null);
     setChats([]);
     setMoods([]);
     setProjects([]);
@@ -890,6 +934,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     demoOpen,
     plansOpen,
     setPlansOpen,
+    pro,
+    setPro,
+    proScreen,
+    setProScreen,
     personOpen,
     voiceOpen,
     sidebarCollapsed,

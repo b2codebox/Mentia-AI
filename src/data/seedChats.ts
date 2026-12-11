@@ -99,6 +99,41 @@ export const SEED_CHATS: Chat[] = [
     ],
   },
   {
+    id: 'seed-6',
+    title: 'Revision plan for science',
+    mode: 'mentia',
+    model: 'mentia-1',
+    updatedAt: now - 5 * h,
+    messages: [
+      {
+        id: 's6u1',
+        role: 'user',
+        content: "I've got a Year 9 biology exam in 10 days and no idea where to start",
+      },
+      {
+        id: 's6a1',
+        role: 'assistant',
+        content:
+          "Ten days is workable. Start with a quick check of what you actually know, so you don't revise the easy bits twice.\n\n- **Day 1:** list the topics, mark each red / amber / green\n- **Days 2–8:** two red topics a day, 25 minutes each, then a 5-minute self-test\n- **Days 9–10:** past paper questions only\n\nWhat topics are on the exam?",
+        emotion: { label: 'Stress', intensity: 'medium' },
+        variant: 0,
+      },
+      {
+        id: 's6u2',
+        role: 'user',
+        content: 'cells, digestion, photosynthesis and food chains. cells is the one i hate',
+      },
+      {
+        id: 's6a2',
+        role: 'assistant',
+        content:
+          "Then cells goes first, while you still have energy.\n\n**Cells, 25 minutes:** draw one animal cell and one plant cell from memory, label them, then check what you missed. The differences are the marking points: cell wall, chloroplasts, permanent vacuole.\n\n**Tomorrow:** digestion. **Then** photosynthesis, which is easier once you know plant cell parts.\n\nWant five quick questions to test yourself on cells?",
+        emotion: { label: 'Reflective', intensity: 'low' },
+        variant: 0,
+      },
+    ],
+  },
+  {
     id: 'seed-7',
     title: 'Fell out with my best friend',
     mode: 'mentia',
@@ -148,6 +183,58 @@ export const SEED_CHATS: Chat[] = [
           "That sounds like a lot to carry right now. Let's take it one step at a time: pick the single subject that worries you most, and we'll make a small plan for it.\n\nWhich exam is first?",
         emotion: { label: 'Stress', intensity: 'high' },
         widget: 'breathing',
+        variant: 0,
+      },
+    ],
+  },
+  {
+    id: 'seed-2',
+    title: 'Lesson plan: fractions',
+    mode: 'work',
+    model: 'mentia-1',
+    updatedAt: now - 30 * h,
+    messages: [
+      { id: 's2u', role: 'user', content: 'Plan a 45-minute lesson on fractions' },
+      {
+        id: 's2a',
+        role: 'assistant',
+        content:
+          '## 45-minute lesson: Introducing fractions\n\n- **Warm-up (5 min):** share a pizza drawing\n- **Hands-on (15 min):** paper folding\n- **Exit ticket (5 min):** shade `3/4` of a shape\n\nShould I create the worksheet next?',
+        variant: 0,
+      },
+    ],
+  },
+  {
+    id: 'seed-3',
+    title: 'Better sleep routine',
+    mode: 'mentia',
+    model: 'mentia-1',
+    updatedAt: now - 50 * h,
+    messages: [
+      { id: 's3u', role: 'user', content: "I can't sleep well lately" },
+      {
+        id: 's3a',
+        role: 'assistant',
+        content:
+          'Not sleeping well makes everything harder. Try a screen-free wind-down for 30 minutes before bed, and keep a steady wake-up time.\n\nWhat usually keeps you awake?',
+        emotion: { label: 'Fatigue', intensity: 'high' },
+        variant: 0,
+      },
+    ],
+  },
+  {
+    id: 'seed-4',
+    title: 'Edit 1980s photo',
+    mode: 'chat',
+    model: 'mentia-1',
+    updatedAt: now - 80 * h,
+    messages: [
+      { id: 's4u', role: 'user', content: 'Can you make this photo look like it is from the 1980s?' },
+      {
+        id: 's4a',
+        role: 'assistant',
+        content:
+          'For a 1980s look, try:\n\n- **Warm colour cast** with slightly faded blacks\n- **Soft film grain**\n- A subtle **light leak** in one corner\n\nWant step-by-step settings for a photo editor?',
         variant: 0,
       },
     ],

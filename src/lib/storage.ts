@@ -16,11 +16,13 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
-export function save<T>(key: string, value: T): void {
+export function save<T>(key: string, value: T): boolean {
   try {
     window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    return true;
   } catch {
-    /* storage unavailable: keep state in memory only */
+    /* storage unavailable: caller decides whether to roll back */
+    return false;
   }
 }
 

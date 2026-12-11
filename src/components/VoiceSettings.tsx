@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Switch } from './Switch';
 import { AudioLines } from 'lucide-react';
 import { useStore } from '../store';
-import { lastModel, listVoices, synthesize, voiceReady, type Voice } from '../lib/elevenlabs';
+import { isProxyVoice, lastModel, listVoices, synthesize, voiceReady, type Voice } from '../lib/elevenlabs';
 import { cx } from '../lib/utils';
 
 export function VoicePanel() {
@@ -66,16 +67,7 @@ export function VoicePanel() {
           <p className="text-[16px]">Use live voice</p>
           <p className="text-[14px] text-muted">{voiceReady(voice) ? 'Enabled' : voice.enabled ? 'Add a key to start' : 'Off — simulated'}</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={voice.enabled}
-          aria-label="Use live voice"
-          onClick={() => setVoice({ enabled: !voice.enabled })}
-          className={cx('relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors', voice.enabled ? 'bg-brand' : 'bg-track')}
-        >
-          <span className={cx('inline-block h-5 w-5 rounded-full bg-white shadow-card transition-transform', voice.enabled ? 'translate-x-6' : 'translate-x-1')} />
-        </button>
+        <Switch size="md" tone="brand" on={voice.enabled} onChange={(enabled) => setVoice({ enabled })} label="Use live voice" />
       </div>
 
       <div className="space-y-4 py-4">
@@ -83,11 +75,17 @@ export function VoicePanel() {
           <label htmlFor="voice-key" className="text-[15px] font-medium">
             ElevenLabs API key
           </label>
+          {isProxyVoice(voice) && (
+            <p className="mt-1 text-[14px] text-muted" role="status">
+              Live voice is served by this deployment. No key is stored in your browser — type a key only to use a
+              different account instead.
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
             <input
               id="voice-key"
               type={showKey ? 'text' : 'password'}
-              value={voice.apiKey}
+              value={isProxyVoice(voice) ? '' : voice.apiKey}
               onChange={(e) => setVoice({ apiKey: e.target.value, enabled: true })}
               placeholder="sk_…"
               spellCheck={false}
@@ -115,7 +113,7 @@ export function VoicePanel() {
                 </button>
               ))}
             </div>
-            {voice.apiKey && (
+            {voice.apiKey && !isProxyVoice(voice) && (
               <button
                 type="button"
                 className="pill-btn py-1 text-[13px]"
@@ -128,7 +126,11 @@ export function VoicePanel() {
               </button>
             )}
           </div>
-          <p className="mt-2 text-[14px] text-muted">Sent only to ElevenLabs. Use a key with a credit limit.</p>
+          <p className="mt-2 text-[14px] text-muted">
+            {isProxyVoice(voice)
+              ? 'Voice goes through this site’s server, which holds the key.'
+              : 'Sent only to ElevenLabs. Use a key with a credit limit.'}
+          </p>
         </div>
 
         <div>
@@ -187,7 +189,7 @@ export function VoicePanel() {
 
         <div aria-live="polite" className="min-h-[40px] text-[14px]">
           {test.state === 'ok' && <p className="rounded-xl bg-chart-green/15 px-3 py-2">Connected. You should hear a short greeting. Model: {test.detail}</p>}
-          {test.state === 'fail' && <p className="rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">{test.detail}</p>}
+          {test.state === 'fail' && <p className="rounded-xl bg-danger/10 px-3 py-2 text-danger">{test.detail}</p>}
           {test.state === 'idle' && <p className="text-muted">Not tested yet.</p>}
         </div>
       </div>

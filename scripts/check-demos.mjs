@@ -108,7 +108,7 @@ const handoffSrc = read('src/components/PersonHandoff.tsx');
 check('video is locked for a role that does not take it', /disabled=\{on && !person\.video\}/.test(handoffSrc) && /disabled=\{!person\.video\}/.test(handoffSrc));
 check('a locked role can never end up in a call', /const video = wantsVideo && person\.video;/.test(handoffSrc));
 check('the call never touches the camera or microphone', !/getUserMedia|mediaDevices|RTCPeerConnection/.test(preview));
-check('the call says it is a prototype', /Prototype call/.test(preview) && /camera and microphone are not used/.test(preview));
+check('the call says it is a demo', />Demo call</.test(preview) && /not a live person/.test(preview));
 
 // --- plans: the team's prices, and crisis help is never sold ----------------
 const config = read('src/config.ts');

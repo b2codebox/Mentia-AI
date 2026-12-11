@@ -15,7 +15,7 @@ export function BottomNav() {
   const checkedIn = moods.some((m) => m.date === todayISO());
 
   return (
-    <nav aria-label="Primary" className="shrink-0 border-t border-line bg-sidebar pb-[max(6px,env(safe-area-inset-bottom))] md:hidden">
+    <nav aria-label="Primary" className="shrink-0 border-t border-line bg-sidebar safe-pb md:hidden">
       <ul className="grid grid-cols-3">
         {ITEMS.map(({ view: v, label, icon: Icon }) => {
           const active = view === v;
@@ -25,7 +25,7 @@ export function BottomNav() {
                 type="button"
                 onClick={() => setView(v)}
                 aria-current={active ? 'page' : undefined}
-                className={cx('flex w-full flex-col items-center gap-0.5 pb-1.5 pt-2.5 text-[14px]', active ? 'font-semibold text-ink' : 'text-subtle')}
+                className={cx('flex w-full flex-col items-center gap-0.5 pb-2 pt-2 text-[14px] transition duration-150 ease-move active:scale-[0.97]', active ? 'font-semibold text-ink' : 'text-subtle')}
               >
                 <span className="relative">
                   <Icon size={24} strokeWidth={active ? 2.3 : 1.8} aria-hidden />

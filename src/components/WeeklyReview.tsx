@@ -124,7 +124,7 @@ export function WeeklyReview() {
           </button>
           {saved && !dirty && (
             <span className="inline-flex items-center gap-1.5 text-[14px] text-muted">
-              <CheckCircle2 size={15} className="text-chart-green" aria-hidden /> Saved for this week
+              <CheckCircle2 size={15} className="text-brand-ink" aria-hidden /> Saved for this week
             </span>
           )}
           {dirty && <span className="text-[14px] text-subtle">Unsaved changes</span>}

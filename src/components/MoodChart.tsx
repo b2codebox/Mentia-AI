@@ -42,7 +42,7 @@ export function MoodChart({ compact = false, onOpen }: { compact?: boolean; onOp
     <section className={cx('card', compact ? 'px-3.5 pb-2 pt-3' : 'p-4 sm:p-5')} aria-label="Weekly Mood History, 7 day trend">
       <div className="flex items-baseline justify-between gap-2">
         {onOpen ? (
-          <button type="button" onClick={onOpen} className="rounded-md text-left hover:underline">
+          <button type="button" onClick={onOpen} className="rounded-xl text-left hover:underline">
             {Title}
           </button>
         ) : (
@@ -131,7 +131,7 @@ export function MoodChart({ compact = false, onOpen }: { compact?: boolean; onOp
           </span>
         ))}
         {!compact && (
-          <button type="button" onClick={() => setTable((t) => !t)} className="ml-auto rounded-md px-1.5 py-0.5 underline-offset-2 hover:text-ink hover:underline" aria-pressed={table}>
+          <button type="button" onClick={() => setTable((t) => !t)} className="ml-auto rounded-xl px-1.5 py-0.5 underline-offset-2 hover:text-ink hover:underline" aria-pressed={table}>
             {table ? 'Show chart' : 'Show table'}
           </button>
         )}

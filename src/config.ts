@@ -19,19 +19,37 @@ export interface Plan {
 
 /** Prices are the team's; the feature lists are a first proposal. No payment exists. */
 export const PLANS: Plan[] = [
-  { id: 'free', name: 'Free', price: 0, features: ['Chat and Mentia AI', 'Daily check-ins', 'Crisis help'] },
+  {
+    id: 'free',
+    name: 'Free',
+    price: 0,
+    features: [
+      'Chat and Mentia AI',
+      'Voice conversations',
+      'Daily check-ins',
+      'Chat with a licensed professional',
+      'Video calls with psychologists, max 30 min',
+      'Crisis help',
+    ],
+  },
   {
     id: 'plus',
     name: 'Plus',
     price: 20,
     studentPrice: 5,
-    features: ['Everything in Free', 'Longer voice conversations', 'Weekly mood summary', 'Chat with a licensed professional'],
+    features: [
+      'Everything in Free',
+      'Advanced thinking model',
+      'Weekly mood summary',
+      'Longer video calls',
+      'Longer voice conversations',
+    ],
   },
   {
     id: 'pro',
     name: 'Pro',
     price: 100,
-    features: ['Everything in Plus', 'Video calls with psychologists', 'Shorter waiting times'],
+    features: ['Everything in Plus', 'Advanced coding models', 'No time limit on video calls', 'Shorter waiting times'],
   },
 ];
 

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Switch } from './Switch';
 import { Check, Mail, MailCheck, ShieldCheck } from 'lucide-react';
 import { useStore } from '../store';
 import { cx } from '../lib/utils';
@@ -43,23 +44,7 @@ export function EmailReminders() {
             Get the same two reminders by email as well as in the app.
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={reminders.on}
-          aria-label="Email me my reminders"
-          onClick={() => setReminders({ on: !reminders.on })}
-          className={cx(
-            'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
-            reminders.on ? 'border-transparent bg-ink' : 'border-line bg-hover',
-          )}
-        >
-          <span
-            aria-hidden
-            className={cx('inline-block rounded-full bg-surface shadow-sm transition-transform', reminders.on ? 'translate-x-[22px]' : 'translate-x-[3px]')}
-            style={{ height: 18, width: 18 }}
-          />
-        </button>
+        <Switch on={reminders.on} onChange={(on) => setReminders({ on })} label="Email me my reminders" />
       </div>
 
       {reminders.on && (
@@ -128,7 +113,7 @@ export function EmailReminders() {
           (state.active.length > 0 ? (
             <>
               <p className="flex min-w-0 items-center gap-2 text-muted">
-                <MailCheck size={15} className="shrink-0 text-chart-green" aria-hidden />
+                <MailCheck size={15} className="shrink-0 text-brand-ink" aria-hidden />
                 <span className="min-w-0">
                   Opted in {agreed ? `on ${agreed}` : 'on this device'} for {describeActive(state.active)} at{' '}
                   <span className="text-ink">{reminders.email}</span>.
@@ -195,11 +180,11 @@ function EmailChoice({
       <span
         aria-hidden
         className={cx(
-          'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors',
+          'pressable flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-xl border',
           checked && !disabled ? 'border-transparent bg-ink text-surface' : 'border-line bg-surface',
         )}
       >
-        {checked && <Check size={12} strokeWidth={3} />}
+        {checked && <Check key="on" size={12} strokeWidth={3} className="icon-swap" />}
       </span>
       <span className="peer-focus-visible:underline peer-focus-visible:decoration-brand peer-focus-visible:underline-offset-2">
         {label}

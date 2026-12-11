@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, PhoneOff, ShieldCheck, UserRound, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, UserRound, Video, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import { ACCOUNT } from '../config';
 import type { Role } from '../data/support';
 import { cx } from '../lib/utils';
@@ -17,8 +17,6 @@ const CLIP = `${import.meta.env.BASE_URL}video/consultation.mp4`;
 
 const round = 'inline-flex h-12 w-12 items-center justify-center rounded-full border transition-colors';
 
-const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-
 /**
  * A picture of a video call, to show where one would go. It never asks for the
  * camera or microphone and connects to nothing: the other side is a recording,
@@ -27,7 +25,6 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${S
 export function VideoCallPreview({ person, joined, onLeave, children }: Props) {
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
-  const [seconds, setSeconds] = useState(0);
   const [sound, setSound] = useState(true);
   const clip = useRef<HTMLVideoElement>(null);
 
@@ -42,22 +39,10 @@ export function VideoCallPreview({ person, joined, onLeave, children }: Props) {
     });
   }, [joined]);
 
-  useEffect(() => {
-    if (!joined) return;
-    const t = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [joined]);
-
   return (
     <div className="flex max-h-[calc(92dvh-4rem)] flex-col">
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-3">
-        <p className="flex items-start gap-2 rounded-xl border border-line bg-canvas px-3 py-2 text-[14px] leading-5 text-muted">
-          <ShieldCheck size={16} className="mt-[2px] shrink-0 text-chart-green" aria-hidden />
-          <span>
-            <strong className="font-medium text-ink">Prototype call:</strong> nobody is connected, monitoring or
-            alerted. Your camera and microphone are not used.
-          </span>
-        </p>
+        <p className="text-[13px] text-muted">Demo call</p>
 
         <div className="relative mt-3 aspect-[4/3] overflow-hidden rounded-2xl bg-neutral-900 text-white sm:aspect-video">
           <video
@@ -72,9 +57,6 @@ export function VideoCallPreview({ person, joined, onLeave, children }: Props) {
           />
           {joined ? (
             <>
-              <p className="absolute left-3 top-3 rounded-full bg-black/60 px-3 py-1 text-[13px] font-medium">
-                {person.role} · {clock(seconds)}
-              </p>
               <p className="absolute bottom-3 left-3 rounded-full bg-black/70 px-3 py-1 text-[13px]">
                 Pre-recorded example · not a live person
               </p>
@@ -144,7 +126,7 @@ export function VideoCallPreview({ person, joined, onLeave, children }: Props) {
           type="button"
           data-demo="person-leave"
           onClick={onLeave}
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-red-600 px-5 text-[15px] font-medium text-white hover:bg-red-700"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-danger px-5 text-[15px] font-medium text-white hover:opacity-90"
         >
           <PhoneOff size={18} aria-hidden /> End call
         </button>

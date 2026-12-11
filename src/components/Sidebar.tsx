@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  BadgeCheck,
   CalendarCheck,
+  Folder,
   HelpCircle,
   LogOut,
   MoreHorizontal,
   PanelLeft,
   Pencil,
+  Plus,
   Search,
   Settings as SettingsIcon,
   Share,
@@ -22,6 +25,7 @@ import { copyText, cx } from '../lib/utils';
 import { dailyIsDue } from '../lib/schedule';
 import type { Chat, View } from '../types';
 import { Popover } from './Popover';
+import { staggerDelay } from '../lib/useExit';
 import { MentiaIcon, ScheduledIcon } from './MentiaIcon';
 import { DemoChats } from './DemoChats';
 
@@ -43,7 +47,7 @@ export function Avatar({ size = 28 }: { size?: number }) {
   );
 }
 
-function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
+function RecentRow({ chat, active, index = 0 }: { chat: Chat; active: boolean; index?: number }) {
   const { openChat, renameChat, archiveChat, deleteChat, showToast } = useStore();
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -75,14 +79,14 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
             }
           }}
           aria-label="Rename chat"
-          className="w-full rounded-[10px] border border-brand bg-surface px-3 py-2 text-[16px] outline-none"
+          className="w-full rounded-xl border border-brand bg-surface px-3 py-2 text-[16px] outline-none"
         />
       </form>
     );
   }
 
   return (
-    <div className={cx('group relative flex items-center rounded-xl', active ? 'bg-active' : 'hover:bg-hover')}>
+    <div className={cx('stagger-row group relative flex items-center rounded-xl', active ? 'bg-active' : 'hover:bg-hover')} style={{ animationDelay: staggerDelay(index) }}>
       <button
         type="button"
         onClick={() => openChat(chat.id)}
@@ -99,7 +103,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
         aria-haspopup="menu"
         aria-expanded={menu}
         className={cx(
-          'mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-active hover:text-ink',
+          'mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-active hover:text-ink',
           active || menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
         )}
       >
@@ -140,7 +144,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
         </button>
         <button
           role="menuitem"
-          className="menu-item text-red-600 dark:text-red-400"
+          className="menu-item text-danger"
           onClick={() => {
             setMenu(false);
             deleteChat(chat.id);
@@ -154,7 +158,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
 }
 
 function AccountMenu({ collapsed }: { collapsed: boolean }) {
-  const { openSettings, showToast, setDemoOpen, setPlansOpen, settings } = useStore();
+  const { openSettings, showToast, setDemoOpen, setPlansOpen, settings, pro, setProScreen } = useStore();
   const plan = planName(settings.plan);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
@@ -167,7 +171,7 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account: ${ACCOUNT.name}, ${plan} plan`}
-        className={cx('flex w-full items-center gap-3 rounded-[10px] text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
+        className={cx('flex w-full items-center gap-3 rounded-xl text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
       >
         <Avatar size={collapsed ? 32 : 30} />
         {!collapsed && (
@@ -185,6 +189,9 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         </button>
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setPlansOpen(true); }}>
           <Sparkles size={18} aria-hidden /> Upgrade plan
+        </button>
+        <button role="menuitem" data-demo="pro-register" className="menu-item" onClick={() => { setOpen(false); setProScreen(pro ? 'dashboard' : 'register'); }}>
+          <BadgeCheck size={18} aria-hidden /> {pro ? 'Professional dashboard' : 'Register as a professional'}
         </button>
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setDemoOpen(true); }}>
           <HelpCircle size={18} aria-hidden /> Help
@@ -204,7 +211,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ inDrawer = false }: SidebarProps) {
-  const { chats, activeChatId, view, newChat, setView, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, moods, settings } = useStore();
+  const { chats, activeChatId, view, newChat, setView, projects, addProject, sidebarCollapsed, setSidebarCollapsed, setDrawerOpen, showToast, moods, settings } = useStore();
   const checkinDue = dailyIsDue(settings.schedule, moods);
   const collapsed = sidebarCollapsed && !inDrawer;
   const [searching, setSearching] = useState(false);
@@ -283,7 +290,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
 
       {searching && (
         <div className="px-3 pb-2">
-          <div className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3">
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3">
             <Search size={18} className="text-subtle" aria-hidden />
             <input
               autoFocus
@@ -333,13 +340,29 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
           </button>
         ))}
 
+        <div className="mt-6 flex items-center justify-between px-3 pb-1">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Projects</h3>
+          <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-xl px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
+            <Plus size={15} aria-hidden /> New project
+          </button>
+        </div>
+        {projects.length === 0 ? (
+          <p className="px-3 py-1.5 text-[15px] text-subtle">No projects</p>
+        ) : (
+          projects.map((p, i) => (
+            <button key={p.id} type="button" className="nav-row stagger-row" style={{ animationDelay: staggerDelay(i) }} onClick={() => showToast(`${p.name}: projects are a placeholder in this demo`)}>
+              <Folder size={19} aria-hidden /> <span className="truncate">{p.name}</span>
+            </button>
+          ))
+        )}
+
         <DemoChats />
 
         <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recent chats</h3>
         {recents.length === 0 ? (
           <p className="px-3 py-1.5 text-[15px] text-subtle">{query ? 'No matching chats' : 'No chats yet'}</p>
         ) : (
-          recents.map((c) => <RecentRow key={c.id} chat={c} active={c.id === activeChatId && view === 'chat'} />)
+          recents.map((c, i) => <RecentRow key={c.id} chat={c} index={i} active={c.id === activeChatId && view === 'chat'} />)
         )}
       </div>
 

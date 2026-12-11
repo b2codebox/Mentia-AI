@@ -20,7 +20,72 @@ export const MAX_SPOKEN_CHARS = 2000;
 
 export const DEFAULT_VOICE: VoiceConfig = { enabled: false, apiKey: '', voiceId: '', agentId: '', remember: false };
 
+/**
+ * Serverless-proxy voice mode (Vercel): `/api/voice` holds the ElevenLabs key
+ * server-side. Same sentinel trick as chat (see qwen.ts PROXY_API_KEY): the
+ * sentinel lives in `apiKey`, means "no browser key — ask the server", and
+ * must never be persisted to storage.
+ */
+export const PROXY_VOICE_KEY = '__mentia_proxy_voice__';
+
+export function proxyVoiceConfig(): Partial<VoiceConfig> | null {
+  const env = (import.meta as ImportMeta & { env?: ImportMetaEnv }).env;
+  if (env?.VITE_MENTIA_PROXY_VOICE?.trim() !== '1') return null;
+  const voiceId = env?.VITE_ELEVENLABS_VOICE_ID?.trim();
+  const agentId = env?.VITE_ELEVENLABS_AGENT_ID?.trim();
+  return {
+    enabled: true,
+    apiKey: PROXY_VOICE_KEY,
+    ...(voiceId ? { voiceId } : {}),
+    ...(agentId ? { agentId } : {}),
+  };
+}
+
+export const isProxyVoice = (c: VoiceConfig) => c.apiKey === PROXY_VOICE_KEY;
+
 export const voiceReady = (c: VoiceConfig) => c.enabled && !!c.apiKey.trim();
+
+async function proxyFetch(
+  action: string,
+  payload: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<Record<string, unknown>> {
+  let res: Response;
+  try {
+    res = await fetch('/api/voice', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...payload }),
+    });
+  } catch (err) {
+    if (signal.aborted) throw err;
+    throw new VoiceError('Could not reach the voice service. Check your connection.');
+  }
+  const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok) {
+    const detail = (body?.error as { message?: string } | undefined)?.message ?? '';
+    throw new VoiceError(detail || `The voice service returned HTTP ${res.status}.`, res.status);
+  }
+  return body ?? {};
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < buf.length; i += CHUNK) {
+    binary += String.fromCharCode(...buf.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
+function base64ToBlob(b64: string, type: string): Blob {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
 
 /**
  * A key in .env.local turns live voice on at load, so nothing is typed in
@@ -54,7 +119,71 @@ function errorDetail(body: unknown): string {
   return (detail as { message?: string } | undefined)?.message ?? '';
 }
 
+/**
+ * Proxy transport: translates the direct ElevenLabs calls this module makes
+ * into `/api/voice` actions and re-wraps the JSON answers as Responses, so
+ * listVoices/transcribe/synthesize/openCaptions/openAgent keep working
+ * unchanged. Anything untranslatable is an honest error, not a silent key leak.
+ */
+async function proxyRequest(
+  config: VoiceConfig,
+  path: string,
+  init: RequestInit,
+  signal: AbortSignal,
+): Promise<Response> {
+  const json = async (data: unknown) =>
+    new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+
+  if (path === '/voices' && (!init.method || init.method === 'GET')) {
+    const data = await proxyFetch('voices', {}, signal);
+    const voices = (data.voices as Voice[] | undefined) ?? [];
+    // The direct API returns raw provider rows; the proxy already maps them
+    // to this module's Voice shape, so hand that shape straight back.
+    return json({ voices });
+  }
+
+  if (path === '/speech-to-text' && init.method === 'POST') {
+    const form = init.body as FormData;
+    const file = form.get('file') as Blob | null;
+    if (!file) throw new VoiceError('Nothing to transcribe.');
+    const ext = file.type.includes('mp4') ? 'mp4' : file.type.includes('ogg') ? 'ogg' : 'webm';
+    const data = await proxyFetch('transcribe', { audioBase64: await blobToBase64(file), ext }, signal);
+    return json({ text: typeof data.text === 'string' ? data.text : '' });
+  }
+
+  const tts = /^\/text-to-speech\/([^?]+)\?output_format=/.exec(path);
+  if (tts && init.method === 'POST') {
+    const voiceId = decodeURIComponent(tts[1]);
+    const body = JSON.parse(String(init.body ?? '{}')) as { text?: string; model_id?: string };
+    const data = await proxyFetch(
+      'synthesize',
+      { text: body.text ?? '', voiceId, modelId: body.model_id ?? '' },
+      signal,
+    );
+    const audioBase64 = typeof data.audioBase64 === 'string' ? data.audioBase64 : '';
+    const contentType = typeof data.contentType === 'string' ? data.contentType : 'audio/mpeg';
+    return new Response(base64ToBlob(audioBase64, contentType), {
+      status: 200,
+      headers: { 'Content-Type': contentType },
+    });
+  }
+
+  if (path === '/single-use-token/realtime_scribe' && init.method === 'POST') {
+    const data = await proxyFetch('token', { kind: 'realtime_scribe' }, signal);
+    return json({ token: typeof data.token === 'string' ? data.token : '' });
+  }
+
+  if (path.startsWith('/convai/conversation/get-signed-url')) {
+    const agentId = new URLSearchParams(path.split('?')[1] ?? '').get('agent_id') ?? config.agentId;
+    const data = await proxyFetch('token', { kind: 'agent', agentId }, signal);
+    return json({ signed_url: typeof data.signedUrl === 'string' ? data.signedUrl : '' });
+  }
+
+  throw new VoiceError('That voice call is not available through the proxy.');
+}
+
 async function request(config: VoiceConfig, path: string, init: RequestInit, signal: AbortSignal): Promise<Response> {
+  if (isProxyVoice(config)) return proxyRequest(config, path, init, signal);
   let res: Response;
   try {
     res = await fetch(API + path, {

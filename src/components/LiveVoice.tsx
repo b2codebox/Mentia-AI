@@ -166,23 +166,23 @@ export function LiveVoice({ notice, startWithCrisis = false }: { notice?: string
       role="dialog"
       aria-modal="true"
       aria-label="Voice mode"
-      className="scroll-thin fixed inset-0 z-[70] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-canvas bg-backdrop px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-fade-in dark:bg-none"
+      className="scroll-thin fixed inset-0 z-[70] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-canvas bg-backdrop px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-modal-in dark:bg-none"
     >
       <div className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-[17px] font-medium">
           <MentiaMark size={22} /> Mentia AI voice
         </span>
-        <span className="rounded-full bg-surface/80 px-3 py-1 text-[14px] text-muted">Live · audio is sent to ElevenLabs</span>
+        <span className="text-[14px] text-muted">Live · audio is sent to ElevenLabs</span>
       </div>
 
       <div className="flex w-full flex-col items-center gap-6">
         {!crisis && (
           <div className="relative flex h-40 w-40 items-center justify-center">
             {/* Scaling sits on a wrapper so it does not fight the spin animation. */}
-            <span ref={halo} className="absolute inset-0 transition-transform duration-100 ease-out" aria-hidden>
+            <span ref={halo} className="absolute inset-0 transition-transform duration-200 ease-move" aria-hidden>
               <span className={cx('absolute inset-0 rounded-full bg-mentia-ring opacity-70 blur-xl', !reduced && active && 'animate-ring-spin')} />
             </span>
-            <span ref={core} className="relative flex h-32 w-32 items-center justify-center rounded-full bg-surface shadow-pop transition-transform duration-100 ease-out">
+            <span ref={core} className="relative flex h-32 w-32 items-center justify-center rounded-full bg-surface shadow-pop transition-transform duration-200 ease-move">
               <MentiaMark size={64} />
             </span>
           </div>
@@ -196,7 +196,7 @@ export function LiveVoice({ notice, startWithCrisis = false }: { notice?: string
           {heard && <p className="scroll-thin mt-3 max-h-32 overflow-y-auto text-[20px] leading-8 text-muted">“{heard}”</p>}
           {captionNote && phase === 'listening' && <p className="mt-3 text-[14px] text-subtle">{captionNote}</p>}
           {error && (
-            <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[15px] text-red-700 dark:bg-red-950 dark:text-red-300">
+            <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-3 py-2 text-[15px] text-danger">
               {error}
             </p>
           )}

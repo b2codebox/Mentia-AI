@@ -38,24 +38,24 @@ export function CrisisCard() {
   return (
     <>
       <section
-        className="mt-3 rounded-2xl border border-red-200 bg-red-50/70 p-4 dark:border-red-900 dark:bg-red-950/40"
+        className="mt-3 rounded-2xl border border-danger/30 bg-danger/10 p-4 dark:border-danger/50 dark:bg-danger/10"
         aria-label="Urgent support options"
       >
         <h3 className="flex items-center gap-2 text-[16px] font-semibold">
-          <LifeBuoy size={18} aria-hidden className="text-red-600 dark:text-red-400" />
+          <LifeBuoy size={18} aria-hidden className="text-danger" />
           If you need help right now
         </h3>
 
         <a
           href={`tel:${PRIMARY.number}`}
           aria-label={`Call ${PRIMARY.number}, the emergency number in ${where}`}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-[17px] font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-danger px-4 py-3 text-[17px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
         >
           <Phone size={18} aria-hidden /> Call {PRIMARY.number}
         </a>
         <p className="mt-1.5 text-center text-[14px] text-muted">{where}</p>
 
-        <details className="mt-3 border-t border-red-200 pt-2 dark:border-red-900">
+        <details className="mt-3 border-t border-danger/30 pt-2 dark:border-danger/50">
           <summary data-demo="more-numbers" className="cursor-pointer text-[15px] font-medium">More numbers</summary>
           <ul className="mt-2 space-y-1.5">
             {more.map((n) => (
@@ -63,7 +63,7 @@ export function CrisisCard() {
                 <a
                   href={`tel:${n.number.replace(/\s/g, '')}`}
                   aria-label={`Call ${n.number}, ${local ? n.where : `the emergency number in ${n.where}`}`}
-                  className="inline-flex items-baseline gap-1.5 font-semibold underline decoration-red-400 underline-offset-2 hover:text-red-700 dark:hover:text-red-300"
+                  className="inline-flex items-baseline gap-1.5 font-semibold underline decoration-danger underline-offset-2 hover:text-danger"
                 >
                   <span className="whitespace-nowrap">{n.number}</span>
                   <span className="text-[13px] font-normal text-muted">{n.where}</span>
@@ -74,16 +74,16 @@ export function CrisisCard() {
           <p className="mt-2 text-[14px] text-muted">If you have already hurt yourself, call now.</p>
         </details>
 
-        <div className="mt-3 space-y-2 border-t border-red-200 pt-3 text-[15px] leading-6 dark:border-red-900">
+        <div className="mt-3 space-y-2 border-t border-danger/30 pt-3 text-[15px] leading-6 dark:border-danger/50">
           <p className="flex gap-2">
-            <UserRound size={16} aria-hidden className="mt-[5px] shrink-0 text-red-600 dark:text-red-400" />
+            <UserRound size={16} aria-hidden className="mt-[5px] shrink-0 text-danger" />
             <span>
               <strong>Tell a person nearby.</strong> A parent, teacher, or a friend's parent. “I'm not okay” is a complete
               sentence; you don't have to explain.
             </span>
           </p>
           <p className="flex gap-2">
-            <LifeBuoy size={16} aria-hidden className="mt-[5px] shrink-0 text-red-600 dark:text-red-400" />
+            <LifeBuoy size={16} aria-hidden className="mt-[5px] shrink-0 text-danger" />
             <span>
               <strong>Stay with people</strong> until you have spoken to someone. Being alone makes this harder than it needs
               to be.

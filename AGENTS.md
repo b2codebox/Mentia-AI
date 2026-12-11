@@ -114,8 +114,16 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - External services and helplines live in `SUPPORT` in the same file, shown by `FindHelp.tsx`. They are not partners and must not be presented as such; state each service's age limit; keep links `no-referrer`. Re-verify and update `SUPPORT_CHECKED` before any real use.
 - The room is always labelled a prototype: no counsellor is connected, it is not monitored, and nobody is alerted. Keep that copy in all three steps; the crisis card already says the same thing and the two must not disagree.
 - A message sent in the room stays local and is marked "Not delivered — prototype". Do not add a fake human reply; the example first message stays labelled "not from a real person".
-- Video is a picture of a call (`VideoCallPreview.tsx`), shown for every role but locked (lock icon, disabled) unless the role has `video: true`; chat stays the default. It must not request the camera or microphone, and must keep saying it is a prototype. The other side is the recording `public/video/consultation.mp4` (supplied by the user), labelled "Pre-recorded example · not a live person"; keep that label, give it no name, and keep the drawn avatars everywhere else.
+- Video is a picture of a call (`VideoCallPreview.tsx`), shown for every role but locked (lock icon, disabled) unless the role has `video: true`; chat stays the default. It must not request the camera or microphone, and must keep saying "Demo call" (one short line, no banner, no role or timer chip on the video). The other side is the recording `public/video/consultation.mp4` (supplied by the user), labelled "Pre-recorded example · not a live person"; keep that label, give it no name, and keep the drawn avatars everywhere else.
 - The entry (`PersonEntry`) is Mentia-only and sits under the composer. It must not auto-send or auto-open the room.
+
+## Professional sign-up (demo)
+
+- "Register as a professional" in the account menu opens `ProRegister.tsx` (account → licence + Digital ID on one step → done); once registered the row reads "Professional dashboard" and opens `ProDashboard.tsx`, a full-screen view over the app. Logic is pure in `src/lib/pro.ts`; `npm run test:pro` covers it.
+- It is a standalone demo, not connected to the user side: requests are `SAMPLE_REQUESTS` (labelled **Sample**, initial + age only, no crisis content), never real handoffs. "Take call" opens a drawn call screen labelled "Demo call · not a real person" that never requests the camera or microphone.
+- The ID check is a generic, made-up "Digital ID" (timed animation, `VERIFY_STEPS`). Do not name or brand a real government eID scheme. Keep "Demo · nothing is checked" on the ID and done steps.
+- Roles come from `ROLES`, so only licensed roles can register. "Auto-fill demo details" uses a made-up person on `example.com`.
+- Only the profile is stored (`mentia-demo:pro`); `profileFrom()` drops the password and `deleteEverything()` clears it. **Log out** on the dashboard also clears it, so the menu goes back to "Register as a professional" and the sign-up can be shown again in every demo.
 
 ## Region
 
@@ -125,7 +133,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 ## Plans
 
-- Free, Plus ($20, students $5) and Pro ($100) live in `PLANS` in `src/config.ts`; the screen is `PlansModal.tsx`, opened from the account menu. Choosing one only sets `settings.plan`: no payment, nothing gated.
+- Free, Plus ($20, students $5) and Pro ($100) live in `PLANS` in `src/config.ts`; the screen is `PlansModal.tsx`, opened from the account menu. Choosing one only sets `settings.plan`: no payment, nothing gated. Free lists the core features, with video calls capped at 30 minutes; Plus adds the advanced thinking model and weekly mood summary, Pro adds advanced coding models, and both lift limits. All of it is copy only: nothing is enforced.
 - Crisis help and emergency numbers are never part of a paid plan, and the screen says so.
 
 ## Ethics
@@ -138,3 +146,25 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 - GitHub Pages: `.github/workflows/deploy-pages.yml`; repo Settings → Pages → Source: **GitHub Actions**.
 - Publish from the workspace builds `dist/` and uploads it.
+
+
+## Inspirations / design direction
+
+- `docs/inspirations-guideline.md` compares outside references (21st.dev, OriginKit, Spell UI, Scrolltide/MotionSites, Fontshare, Coolors, details.so/Supahero, Backgrounds Supply, Bencho) against this UI with a phased, approval-gated plan. Phases 2+ need explicit approval; colour changes (Phase 6) and sound (Phase 7, approved opt-in/default-off) each need their own go-ahead.
+- Fonts are LIVE (owner shortlist, Dec 2026): Quilon = `Mentia Sans` (UI/body, 400/500/700), Rowan = `Mentia Display` (serif headings/greeting, 400/italic/700). woff2 in `public/fonts/` (Fontshare); `@font-face` in `src/index.css`, preloads in `index.html`, stacks in `tailwind.config.js`. Asserted in `test:ui` (live faces + wOF2 magic + preloads + type scale). Provenance in `public/fonts/README.md`; comparison vs Hugos/Inktera in `docs/font-shootout-2026-12.md` + `/font-specimen.html`. Do not swap faces unasked.
+
+
+## Unslop pass (Dec 2026)
+
+- No filler badges: TopBar status is icon-only; voice privacy lines are plain text; Settings modes show only `Current` on the active one; fictional counsellors carry no `Verified` claim. `test:ui` asserts these plus contrast floors (subtle >= 4.5:1 both themes, dark brand/white >= 4.5:1).
+- Icons/state use Mentia pine (`brand-ink`) and the `danger` token; no raw `red-*`/`text-chart-green` in components (crisis red is semantic, kept via token). Waveform bars use Mentia pastel stops.
+- Mono only for key material, code, shortcuts, literal wire fields. No decorative italics in chrome.
+- Feedback motion: `.icon-swap` (150ms), `.confirm-pulse`, `.pressable` in `src/index.css`; toast exits via pop-out at 2700ms before store clears at 2800ms.
+- Follow-up plan: `docs/new-eyes-review-2026-12.md` (sidebar filler, chevron rotate, focus audit, feedback coverage, unused confirm-pulse, dark chart audit, fonts). Approval-gated.
+
+- Phase 2 kinetic greeting shipped (`Greeting.tsx`, `.greeting-word`): Mentia mode only, 320ms rise+un-blur, 50ms stagger, aria-label sentence, plain under reduced motion; asserted in `test:ui`.
+- Font shoot-out in `docs/font-shootout-2026-12.md`: Quilon + Rowan implemented and LIVE (see Fonts bullet above); Tanker rejected (shouting caps), Inktera/Hugos rejected (personal-use demo licences; Hugos cold-corporate, Inktera illegible at chat sizes). Uploaded hugos/inktera zips arrived corrupted in transit — never used.
+- Phase 3 shipped (`src/lib/useTilt.ts`, `.tilt-card`): suggestion cards tilt ≤4° pointer-fine only (hover+fine+not-reduced, 200ms ease-move return, press via composed `scale`). Copy morph + mood selection verified from unslop pass; checkbox (EmailReminders), ModelPicker selected check, composer send ring and mood saved icon now animate via `.icon-swap`/`.confirm-pulse`. Asserted in `test:ui` (175 checks).
+- Phase 4+5 shipped: `.greeting-mesh`/`.grain-overlay` (Mentia empty state only, `--mesh-*` tokens, alpha 0.34/0.16) in ChatView; `src/lib/Reveal.tsx` reveal-once (IntersectionObserver, row-in, reduced-motion visible) wraps Check-in sections + Images tiles; thread edge fade above composer. All asserted in `test:ui` (189 checks). Remaining plan phases: 6 colour audit (separate approval if hues change), 7 sound (approved opt-in).
+- Phase 6+7 shipped: contrast audit locked in `docs/design-system.md` (all text tokens ≥4.5:1 light/dark/rail; chart series ≥3:1; fixes: light chart-cyan/green deepened, dark chart-pink lightened, rail subtle lightened — no hue family changed). Phase 7 sound: `src/lib/uiSound.ts`, `settings.uiSound` default OFF, Settings→General "Interface sounds" switch; send (store.send), receive (canned+live completion, gated off crisis/escalated), toggle (shared Switch). No error/crisis sound exists in the API. Asserted in `test:ui` (202 checks).
+- Serverless proxy (Vercel, Dec 2026): `api/chat.ts` + `api/voice.ts` hold provider keys SERVER-side (`AI_API_KEY`, `ELEVENLABS_API_KEY`, no VITE_ prefix — see `.env.example`). Browser enables proxy mode with the non-secret build vars `VITE_MENTIA_PROXY_CHAT=1` / `VITE_MENTIA_PROXY_VOICE=1`; clients then send sentinel keys (`PROXY_API_KEY`/`PROXY_VOICE_KEY` in qwen.ts/elevenlabs.ts) which the store strips before ANY persistence and Settings hides. No server key -> route 503 -> client falls back to demo/canned exactly as before. Direct typed-key mode unchanged. Asserted by `npm run test:proxy` (15 checks, mocked upstream). Never put real keys in `VITE_*` vars for a public deploy.
