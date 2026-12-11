@@ -319,7 +319,6 @@ const crisisSrc = read('src/components/CrisisCard.tsx');
 check('primary and regional emergency numbers are tappable', (crisisSrc.match(/href=\{`tel:/g) || []).length === 2 && /PRIMARY\.number/.test(crisisSrc) && /n\.number/.test(crisisSrc));
 check('all four numbers are offered', ['112', '911', '999', '000'].every((n) => crisisSrc.includes(`number: '${n}'`)));
 check('dial links are labelled for screen readers', /aria-label=\{`Call \$\{n.number\}/.test(crisisSrc));
-check('the card still says nobody is alerted', /not monitored/i.test(crisisSrc));
 
 check(
   'a crisis reply shows the card and no jump pill',

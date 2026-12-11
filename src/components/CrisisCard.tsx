@@ -90,11 +90,6 @@ export function CrisisCard() {
             </span>
           </p>
         </div>
-
-        <p className="mt-3 text-[14px] text-muted">
-          This is a prototype. It is not monitored, and nobody is alerted when you write here. Please use the call button
-          above or a person you trust.
-        </p>
       </section>
       <CounsellorCards />
     </>
