@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Live faces (Dec 2026): Quilon = Mentia Sans (UI), Rowan = Mentia Display (serif).
+    Preload regulars only — Medium/Bold swap in on demand via @font-face in src/index.css. -->
+    <link rel="preload" href="/fonts/quilon-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/rowan-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="description" content="Mentia AI: a clickable prototype of a mood-aware AI companion inside a chat platform." />
+    <title>Mentia AI prototype</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -99,7 +99,8 @@ export function PersonHandoff() {
   );
 
   return (
-    <Modal open={personOpen} onClose={closePerson} title={title} className="sm:max-w-xl">
+    // The call needs room for the picture; the other steps are text and stay narrow.
+    <Modal open={personOpen} onClose={closePerson} title={title} className={step === 'room' && video ? 'sm:max-w-4xl' : 'sm:max-w-xl'}>
       {step === 'choose' && (
         <div className="flex max-h-[calc(92dvh-4rem)] flex-col">
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-4">
