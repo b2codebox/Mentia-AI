@@ -322,9 +322,9 @@ check('dial links are labelled for screen readers', /aria-label=\{`Call \$\{n.nu
 check('the card still says nobody is alerted', /not monitored/i.test(crisisSrc));
 
 check(
-  'the pill shows a fallback message when the card is missing',
-  /Support card unavailable[\s\S]{0,80}112/.test(messageSrc),
-  'no fallback toast',
+  'a crisis reply shows the card and no jump pill',
+  followUpFor({ label: 'Urgent distress', intensity: 'high' }) === undefined,
+  'a crisis pill would duplicate the card',
 );
 
 // --- the pill is not offered twice for the same thing ----------------------
@@ -337,10 +337,6 @@ check(
   'the guard only applies to pills that send text',
   /!!rawFollowUp\?\.prompt/.test(messageSrc),
   'crisis action would be hidden',
-);
-check(
-  'the crisis pill has no prompt, so it stays available',
-  Object.values(FOLLOW_UPS).filter((f) => f.action === 'support').every((f) => f.prompt === undefined),
 );
 {
   // Simulate the conversation: pill clicked, so the next assistant reply must not
