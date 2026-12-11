@@ -1,5 +1,7 @@
 // Microphone in and agent speech out, for a live call.
 
+import { levelOf, type LevelSource } from './voiceGlow';
+
 export interface CallAudio {
   /** Queue a piece of the agent's speech. */
   play: (samples: Float32Array, sampleRate: number) => void;
@@ -7,6 +9,8 @@ export interface CallAudio {
   silence: () => void;
   stopMic: () => void;
   close: () => void;
+  /** Loudness of the agent's speech as it plays (RMS, 0–1), for the glow. */
+  voiceLevel: LevelSource;
 }
 
 interface CallAudioHandlers {
@@ -44,6 +48,11 @@ export async function openCallAudio({ onSamples, onLevel, onPlaying }: CallAudio
   tap.connect(mute);
   mute.connect(ctx.destination);
 
+  // The agent's speech passes through an analyser on its way out, so the glow can follow it.
+  const speech = ctx.createAnalyser();
+  speech.fftSize = 1024;
+  speech.connect(ctx.destination);
+
   const queued = new Set<AudioBufferSourceNode>();
   let playUntil = 0;
   let closed = false;
@@ -72,7 +81,7 @@ export async function openCallAudio({ onSamples, onLevel, onPlaying }: CallAudio
       buffer.getChannelData(0).set(samples);
       const node = ctx.createBufferSource();
       node.buffer = buffer;
-      node.connect(ctx.destination);
+      node.connect(speech);
       // Chunks are scheduled end to end so there are no gaps or overlaps.
       playUntil = Math.max(playUntil, ctx.currentTime);
       node.start(playUntil);
@@ -86,6 +95,7 @@ export async function openCallAudio({ onSamples, onLevel, onPlaying }: CallAudio
     },
     silence,
     stopMic,
+    voiceLevel: levelOf(speech),
     close() {
       if (closed) return;
       closed = true;

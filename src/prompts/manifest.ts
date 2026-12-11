@@ -268,6 +268,30 @@ export const THINK_SECTION: ManifestSection = {
   ],
 };
 
+/**
+ * Notes for the voice agent, so what it says matches the cards on screen. Not
+ * part of the system prompt, so nothing has to be pasted into the dashboard.
+ *
+ * This one is sent as a call connects: a crisis is answered at once, too soon
+ * for a note sent after the words were heard.
+ */
+export const VOICE_HELP_NOTE = [
+  "This app shows licensed professionals on the person's screen when they need help.",
+  'If they talk about hurting themselves or not wanting to live, then in that same reply tell them to call emergency services or get an adult who is with them,',
+  'and then say: I recommend you reach out for help, and here on your screen are some licensed professionals you could reach out to.',
+  'Say the same recommendation if they ask for a counsellor, a therapist or someone to talk to.',
+  'Never say that anyone has been contacted. At other times do not bring up the screen.',
+].join(' ');
+
+/** Sent one reply before the counsellor cards appear. */
+export const VOICE_COUNSELLOR_NOTE = [
+  'Instruction from the app: they have been listened to, and licensed professionals are now appearing on their screen.',
+  'Your next reply must be two sentences. First, one sentence that acknowledges what they just said.',
+  'Second, exactly this: "I recommend you reach out for help, and here on your screen are some licensed professionals you could reach out to, like a psychologist."',
+  'Do not ask a question in that reply. This is an ordinary suggestion, not an emergency, so it is right even when they are only angry.',
+  'Afterwards carry on as before, accept a no, and never say that anyone has been contacted.',
+].join(' ');
+
 /** The same block as plain text, for the Chat and Work prompts. */
 export function renderThinkDirective(): string {
   return [`Thinking before you reply (Think mode)`, ...THINK_SECTION.rules.map((r) => `- ${r}`)].join('\n');

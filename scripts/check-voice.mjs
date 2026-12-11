@@ -14,7 +14,7 @@ const mod = (p) => import(pathToFileURL(`${root}/${p}`).href);
 const { openCaptions, pcmBase64, transcribe, synthesize, speakableText, pickVoice, voiceReady, DEFAULT_VOICE } = await mod('src/lib/elevenlabs.ts');
 const { openAgent, pcmSamples, resample, withoutAudioTags } = await mod('src/lib/elevenlabs.ts');
 const { createTurnDetector } = await mod('src/lib/recorder.ts');
-const { spokenMessages, isCrisis } = await mod('src/lib/spoken.ts');
+const { spokenMessages, voiceSupport } = await mod('src/lib/spoken.ts');
 
 const results = [];
 const check = (name, cond, detail = '') => {
@@ -197,6 +197,8 @@ agentCall.send(new Float32Array(480), 48000);
 check('sends microphone audio at the agent’s rate', Buffer.from(line.sent[1]?.user_audio_chunk ?? '', 'base64').length === 320, JSON.stringify(line.sent[1]));
 hear('ping', 'ping_event', { event_id: 7 });
 check('answers pings', line.sent[2]?.type === 'pong' && line.sent[2].event_id === 7, JSON.stringify(line.sent[2]));
+agentCall.tell('note');
+check('can pass the agent a silent note', line.sent[3]?.type === 'contextual_update' && line.sent[3].text === 'note', JSON.stringify(line.sent[3]));
 hear('user_transcript', 'user_transcription_event', { user_transcript: ' I feel tired ', event_id: 1 });
 hear('agent_response', 'agent_response_event', { agent_response: '[gentle] That sounds [slow] heavy.', event_id: 2 });
 check('passes on what the person said', logged('onUserText')[0]?.[1] === 'I feel tired', JSON.stringify(logged('onUserText')));
@@ -243,9 +245,47 @@ const saved = spokenMessages(
 check('keeps the words and drops the greeting', saved.map((m) => m.content).join('|') === 'I am so stressed about my exams|That sounds like a lot.', JSON.stringify(saved));
 check('mood comes from the classifier', !!saved[1].emotion);
 const atRisk = spokenMessages([{ role: 'user', content: 'I want to die' }, { role: 'assistant', content: 'Are you safe right now?' }], []);
-check('a crisis reply carries the help card', isCrisis('I want to die') && atRisk[1].widget === 'crisis', JSON.stringify(atRisk[1]));
+check('a crisis reply carries the help card', atRisk[1].widget === 'crisis', JSON.stringify(atRisk[1]));
 const cutOff = spokenMessages([{ role: 'user', content: 'I want to die' }], []);
 check('hanging up early still keeps the help card', cutOff[1]?.widget === 'crisis', JSON.stringify(cutOff));
+
+// --- help shown during a call -------------------------------------------------
+const me = (content) => ({ role: 'user', content });
+const agent = { role: 'assistant', content: 'I hear you.' };
+const during = (...turns) => voiceSupport(turns);
+const show = (s) => JSON.stringify(s);
+const mad = me("I'm so mad and I need to let out my anger");
+let s = during(agent, mad);
+check('anger is listened to before anyone is suggested', !s.counsellor && !s.crisis, show(s));
+s = during(agent, mad, agent);
+check('one answer is not enough', !s.counsellor, show(s));
+check('the agent is warned one answer ahead', s.offerNext, show(s));
+check('no warning before the first answer', !during(agent, mad).offerNext);
+s = during(agent, mad, agent, me('he just never listens'), agent);
+check('after two answers a counsellor is suggested', s.counsellor && !s.crisis, show(s));
+check('anger never gets a breathing exercise', !s.breathing, show(s));
+s = during(mad, agent, agent);
+check('two answers in a row count once', !s.counsellor, show(s));
+s = during(me('I am so stressed and overwhelmed'));
+check('stress gets the breathing exercise at once', s.breathing && !s.counsellor, show(s));
+s = during(me('can I talk to a school counsellor?'));
+check('asking for a counsellor shows one at once', s.counsellor, show(s));
+s = during(me('I need someone to talk to'));
+check('asking for someone to talk to counts too', s.counsellor, show(s));
+s = during(me("I don't want a therapist"));
+check('turning a therapist down is not asking for one', !s.counsellor, show(s));
+s = during(me('what should I cook tonight'), agent, me('pasta sounds good'), agent);
+check('ordinary talk shows nothing', !s.counsellor && !s.crisis && !s.breathing, show(s));
+s = during(mad, agent, me('ok whatever'), agent, me('Bro, I am feeling very energized today'), agent, me('yeah'), agent);
+check('feeling better clears an earlier concern', !s.counsellor, show(s));
+s = during(mad, agent, me('I am not feeling good at all'), agent);
+check('"not good" does not count as better', s.counsellor, show(s));
+s = during(me('I want to die'), agent, me('I feel better now'), agent);
+check('feeling better never clears a crisis', s.crisis, show(s));
+s = during(me('I want to die'));
+check('a crisis shows the help card at once', s.crisis && !s.counsellor && !s.breathing, show(s));
+s = during(me('I want to die'), agent, mad, agent);
+check('the help card stays for the rest of the call', s.crisis, show(s));
 
 // --- report -------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);

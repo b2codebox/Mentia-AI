@@ -480,6 +480,39 @@ export function analyse(text: string): MoodResult {
   };
 }
 
+const HELPER_STEMS = ['therapist', 'therapy', 'counsellor', 'counselor', 'counselling', 'counseling', 'psychologist', 'psychiatrist'].map(
+  (w) => stem(w),
+);
+const HELPER_PHRASES = ['talk to someone', 'talk to somebody', 'speak to someone', 'speak to somebody', 'someone to talk to', 'talk to a person'];
+
+/** True when they ask for a person to talk to. "I don't want a therapist" is not asking. */
+export function asksForPerson(text: string): boolean {
+  return clauseTokens(text).some((clause) => {
+    const joined = ` ${clause.join(' ')} `;
+    const word = clause.findIndex((t) => HELPER_STEMS.some((h) => sameStem(stem(t), h)));
+    const phrase = HELPER_PHRASES.find((p) => hasPhrase(joined, p));
+    if (word < 0 && !phrase) return false;
+    const before = phrase ? tokenize(joined.slice(0, joined.indexOf(phrase))) : clause.slice(0, word);
+    return !before.some((t) => NEGATORS.has(t));
+  });
+}
+
+/**
+ * Clearly brighter words. "Fine" and "okay" are left out on purpose: they are
+ * how people brush hard things off, so they must not cancel a concern.
+ */
+const BETTER_STEMS = ['better', 'great', 'happy', 'glad', 'energized', 'energetic', 'excited', 'relaxed', 'calm', 'amazing', 'awesome', 'good'].map(stem);
+
+/**
+ * True when they say they feel better ("I'm feeling much better", "very
+ * energized today"). "Not good" and "never happy" are not.
+ */
+export function soundsBetter(text: string): boolean {
+  return clauseTokens(text).some((clause) =>
+    clause.some((t, i) => BETTER_STEMS.some((b) => sameStem(stem(t), b)) && !clause.slice(Math.max(0, i - 3), i).some((n) => NEGATORS.has(n))),
+  );
+}
+
 export function detectIntensity(tokens: string[], score = 0, family: Family = 'reflective'): 'low' | 'medium' | 'high' {
   if (family === 'crisis') return 'high';
   if (family === 'reflective') return 'low';

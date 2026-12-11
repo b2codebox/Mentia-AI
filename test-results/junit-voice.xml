@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="voice" tests="54" failures="0">
+<testsuite name="voice" tests="72" failures="0">
   <testcase name="voice is off by default"></testcase>
   <testcase name="needs a key as well as the toggle"></testcase>
   <testcase name="returns the trimmed transcript"></testcase>
@@ -38,6 +38,7 @@
   <testcase name="reports ready"></testcase>
   <testcase name="sends microphone audio at the agent’s rate"></testcase>
   <testcase name="answers pings"></testcase>
+  <testcase name="can pass the agent a silent note"></testcase>
   <testcase name="passes on what the person said"></testcase>
   <testcase name="removes stage directions from the reply"></testcase>
   <testcase name="decodes speech at the agent’s rate"></testcase>
@@ -54,4 +55,21 @@
   <testcase name="mood comes from the classifier"></testcase>
   <testcase name="a crisis reply carries the help card"></testcase>
   <testcase name="hanging up early still keeps the help card"></testcase>
+  <testcase name="anger is listened to before anyone is suggested"></testcase>
+  <testcase name="one answer is not enough"></testcase>
+  <testcase name="the agent is warned one answer ahead"></testcase>
+  <testcase name="no warning before the first answer"></testcase>
+  <testcase name="after two answers a counsellor is suggested"></testcase>
+  <testcase name="anger never gets a breathing exercise"></testcase>
+  <testcase name="two answers in a row count once"></testcase>
+  <testcase name="stress gets the breathing exercise at once"></testcase>
+  <testcase name="asking for a counsellor shows one at once"></testcase>
+  <testcase name="asking for someone to talk to counts too"></testcase>
+  <testcase name="turning a therapist down is not asking for one"></testcase>
+  <testcase name="ordinary talk shows nothing"></testcase>
+  <testcase name="feeling better clears an earlier concern"></testcase>
+  <testcase name="&quot;not good&quot; does not count as better"></testcase>
+  <testcase name="feeling better never clears a crisis"></testcase>
+  <testcase name="a crisis shows the help card at once"></testcase>
+  <testcase name="the help card stays for the rest of the call"></testcase>
 </testsuite>

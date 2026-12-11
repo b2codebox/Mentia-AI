@@ -4,10 +4,12 @@ import { Mic, MicOff, X } from 'lucide-react';
 import { useStore } from '../store';
 import { openAgent, type AgentCall } from '../lib/elevenlabs';
 import { openCallAudio, type CallAudio } from '../lib/callAudio';
-import { isCrisis, type SpokenTurn } from '../lib/spoken';
+import { voiceSupport, type SpokenTurn, type Support } from '../lib/spoken';
+import { VOICE_COUNSELLOR_NOTE, VOICE_HELP_NOTE } from '../prompts/manifest';
 import { cx, usePrefersReducedMotion } from '../lib/utils';
-import { CrisisCard } from './CrisisCard';
 import { MentiaMark } from './Icons';
+import { VoiceOrb, useOrbLevels } from './VoiceOrb';
+import { VoiceSupport } from './VoiceSupport';
 
 type Phase = 'connecting' | 'listening' | 'speaking' | 'ended';
 
@@ -29,11 +31,10 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
   const [muted, setMuted] = useState(false);
   const [heard, setHeard] = useState('');
   const [said, setSaid] = useState('');
-  // Once shown, the help card stays until voice mode is closed.
-  const [crisis, setCrisis] = useState(false);
+  // Worked out from the whole call, so a card stays once it has been earned.
+  const [support, setSupport] = useState<Support>(() => voiceSupport([]));
   const closeRef = useRef<HTMLButtonElement>(null);
-  const halo = useRef<HTMLSpanElement>(null);
-  const core = useRef<HTMLSpanElement>(null);
+  const levels = useOrbLevels();
   const mutedRef = useRef(false);
   mutedRef.current = muted;
 
@@ -46,13 +47,23 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
     let call: AgentCall | null = null;
     let closed = false;
     let sawCrisis = false;
+    let toldAgent = false;
     const turns: SpokenTurn[] = [];
 
-    // Styles are set directly: this runs many times a second, too often for state.
+    const addTurn = (turn: SpokenTurn) => {
+      turns.push(turn);
+      const next = voiceSupport(turns);
+      sawCrisis = next.crisis;
+      setSupport(next);
+      if (next.offerNext && !toldAgent) {
+        toldAgent = true;
+        call?.tell(VOICE_COUNSELLOR_NOTE);
+      }
+    };
+
+    // Read by the orb once a frame: this runs too often for state.
     const showLevel = (rms: number) => {
-      const level = latest.current.reduced || mutedRef.current ? 0 : Math.min(1, Math.max(0, rms - 0.01) * 8);
-      if (halo.current) halo.current.style.transform = `scale(${1 + level * 0.7})`;
-      if (core.current) core.current.style.transform = `scale(${1 + level * 0.25})`;
+      levels.current.user = mutedRef.current ? 0 : rms;
     };
     const fail = (reason: string) => {
       if (!closed) latest.current.onFail(reason, sawCrisis);
@@ -70,19 +81,19 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
       (opened) => {
         if (closed) return opened.close();
         audio = opened;
+        levels.current.voice = opened.voiceLevel;
         call = openAgent(latest.current.voice, {
-          onReady: () => setPhase('listening'),
+          onReady: () => {
+            call?.tell(VOICE_HELP_NOTE);
+            setPhase('listening');
+          },
           onUserText: (text) => {
-            turns.push({ role: 'user', content: text });
+            addTurn({ role: 'user', content: text });
             setHeard(text);
             setSaid('');
-            if (isCrisis(text)) {
-              sawCrisis = true;
-              setCrisis(true);
-            }
           },
           onAgentText: (text) => {
-            turns.push({ role: 'assistant', content: text });
+            addTurn({ role: 'assistant', content: text });
             setSaid(text);
           },
           onAgentCorrection: (text) => {
@@ -106,6 +117,7 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
     return () => {
       closed = true;
       call?.close();
+      levels.current.voice = null;
       audio?.close();
       latest.current.saveCall(turns);
     };
@@ -121,13 +133,15 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
   }, [setVoiceOpen]);
 
   const active = phase === 'listening' || phase === 'speaking';
+  // With cards on screen, everything above them shrinks so they fit a laptop.
+  const helping = support.crisis || support.counsellor || support.breathing;
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Voice mode"
-      className="scroll-thin fixed inset-0 z-[70] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-canvas bg-backdrop px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-modal-in dark:bg-none"
+      className="fixed inset-0 z-[70] flex flex-col items-center gap-3 overflow-hidden bg-canvas bg-backdrop px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-[max(16px,env(safe-area-inset-top))] animate-modal-in sm:px-6 dark:bg-none"
     >
       <div className="flex w-full max-w-3xl flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-[17px] font-medium">
@@ -136,31 +150,24 @@ export function AgentVoice({ onFail }: { onFail: (reason: string, crisis: boolea
         <span className="text-[14px] text-muted">Live · ElevenLabs hears and stores this call</span>
       </div>
 
-      <div className="flex w-full flex-col items-center gap-6">
-        {!crisis && (
-          <div className="relative flex h-40 w-40 items-center justify-center">
-            {/* Scaling sits on a wrapper so it does not fight the spin animation. */}
-            <span ref={halo} className="absolute inset-0 transition-transform duration-200 ease-move" aria-hidden>
-              <span className={cx('absolute inset-0 rounded-full bg-mentia-ring opacity-70 blur-xl', !reduced && active && 'animate-ring-spin')} />
-            </span>
-            <span ref={core} className="relative flex h-32 w-32 items-center justify-center rounded-full bg-surface shadow-pop transition-transform duration-200 ease-move">
-              <MentiaMark size={64} />
-            </span>
-          </div>
+      <div className="scroll-thin flex min-h-0 w-full flex-1 flex-col overflow-y-auto">
+      {/* my-auto centres short content without cutting off the top of tall content. */}
+      <div className={cx('my-auto flex w-full flex-col items-center', helping ? 'gap-2' : 'gap-6 py-4')}>
+        {/* The orb makes way for the cards, so they are not pushed off screen. */}
+        {!helping && (
+          <VoiceOrb levels={levels} spinning={active} reduced={reduced} />
         )}
 
-        <div className="w-full max-w-xl text-center">
-          <p className="text-[24px] font-medium" role="status">
+        <div className={cx('w-full text-center', helping ? 'max-w-3xl' : 'max-w-xl')}>
+          <p className={cx('font-medium', helping ? 'text-[17px]' : 'text-[24px]')} role="status">
             {muted && active ? 'Microphone off' : STATUS[phase]}
           </p>
-          {heard && <p className="scroll-thin mt-3 max-h-32 overflow-y-auto text-[20px] leading-8 text-muted">“{heard}”</p>}
-          {said && <p className="scroll-thin mt-3 max-h-40 overflow-y-auto text-[16px] leading-6">{said}</p>}
-          {crisis && (
-            <div className="mt-4 text-left">
-              <CrisisCard />
-            </div>
-          )}
+          {heard && <p className={cx('scroll-thin overflow-y-auto text-muted', helping ? 'mt-1 max-h-12 text-[15px] leading-6' : 'mt-3 max-h-32 text-[20px] leading-8')}>“{heard}”</p>}
+          {said && <p className={cx('scroll-thin overflow-y-auto leading-6', helping ? 'mt-1 max-h-12 text-[15px]' : 'mt-3 max-h-40 text-[16px]')}>{said}</p>}
         </div>
+
+        <VoiceSupport support={support} />
+      </div>
       </div>
 
       <div className="flex items-center gap-4">

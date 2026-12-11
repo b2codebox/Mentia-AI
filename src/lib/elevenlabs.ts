@@ -394,7 +394,8 @@ export async function synthesize(config: VoiceConfig, text: string, signal: Abor
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           // Only the two settings every model here accepts; v4 has no speed or style.
-          body: JSON.stringify({ text: spoken, model_id: models[i], voice_settings: { stability: 0.5, similarity_boost: 0.75 } }),
+          // Stability 0.7 keeps delivery even and calm (lower reads breathy and dramatic).
+          body: JSON.stringify({ text: spoken, model_id: models[i], voice_settings: { stability: 0.7, similarity_boost: 0.75 } }),
         },
         signal,
       );
@@ -427,6 +428,8 @@ export interface AgentHandlers {
 
 export interface AgentCall {
   send: (samples: Float32Array, sampleRate: number) => void;
+  /** Background information for the agent. It is not spoken and does not interrupt. */
+  tell: (note: string) => void;
   close: () => void;
 }
 
@@ -535,7 +538,14 @@ export function openAgent(config: VoiceConfig, on: AgentHandlers): AgentCall {
     }
   };
 
-  const connect = async () => {
+  /**
+   * With a voice ID set, the call first asks the agent to speak in that voice.
+   * The agent only accepts it when "Voice ID" overrides are allowed in its
+   * Security settings; if it refuses (or the voice is gone), the call quietly
+   * reconnects in the agent's own dashboard voice instead of failing.
+   */
+  const voiceOverride = config.voiceId.trim();
+  const connect = async (useVoice: boolean) => {
     const agent = encodeURIComponent(config.agentId.trim());
     let url = `${AGENT_SOCKET}?agent_id=${agent}`;
     try {
@@ -547,17 +557,41 @@ export function openAgent(config: VoiceConfig, on: AgentHandlers): AgentCall {
     if (ctrl.signal.aborted || over) return;
     const ws = new WebSocket(url);
     socket = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'conversation_initiation_client_data' }));
-    ws.onmessage = (event) => receive(ws, JSON.parse(String(event.data)) as AgentEvent);
-    ws.onclose = (event) => end(event.code === 1000 ? '' : event.reason || 'The connection to the agent was lost.');
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          type: 'conversation_initiation_client_data',
+          ...(useVoice ? { conversation_config_override: { tts: { voice_id: voiceOverride } } } : {}),
+        }),
+      );
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(String(event.data)) as AgentEvent;
+      if (useVoice && !inputRate && msg.type === 'client_error') return retryWithoutVoice(ws);
+      receive(ws, msg);
+    };
+    ws.onclose = (event) => {
+      if (socket !== ws) return;
+      // Refused before the call started: try again in the agent's own voice.
+      if (useVoice && !inputRate && !over && !ctrl.signal.aborted) return retryWithoutVoice(ws);
+      end(event.code === 1000 ? '' : event.reason || 'The connection to the agent was lost.');
+    };
+  };
+  const retryWithoutVoice = (ws: WebSocket) => {
+    socket = null;
+    ws.close();
+    connect(false).catch(() => end('Could not connect to the agent.'));
   };
 
-  connect().catch(() => end('Could not connect to the agent.'));
+  connect(Boolean(voiceOverride)).catch(() => end('Could not connect to the agent.'));
 
   return {
     send(samples, rate) {
       if (over || !inputRate || socket?.readyState !== 1) return;
       socket.send(JSON.stringify({ user_audio_chunk: pcmBase64(resample(samples, rate, inputRate)) }));
+    },
+    tell(note) {
+      if (over || socket?.readyState !== 1) return;
+      socket.send(JSON.stringify({ type: 'contextual_update', text: note }));
     },
     close() {
       ctrl.abort();
