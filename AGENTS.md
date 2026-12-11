@@ -26,6 +26,22 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - Gemini, DashScope and OpenRouter all send CORS headers, so a browser can call them directly.
 - Gemini returns errors as a one-element array (`[{error:{message}}]`), not an object; `streamChat` handles both shapes.
 
+## Live voice (ElevenLabs)
+
+- `src/lib/elevenlabs.ts` is the only place that talks to ElevenLabs (STT `scribe_v2`, TTS tries `eleven_v4_turbo`, then `eleven_v3`, then `eleven_multilingual_v2`). `src/lib/recorder.ts` captures one turn and detects when it ends; `src/components/LiveVoice.tsx` runs the loop.
+- Live only when `settings.voice` is enabled with a key; otherwise voice mode stays simulated. Dictation is always simulated.
+- Spoken turns go through the normal `send()`, so mood detection and crisis handling are unchanged. A crisis reply shows `CrisisCard` in the overlay; the card stays until voice mode closes and the conversation keeps listening.
+- The key follows the model key's rules (`voiceKey`: tab-only unless "remember"; never in the settings blob). Privacy copy must say audio goes to ElevenLabs.
+- No hardcoded voice ID: ElevenLabs retires default voices.
+- `VITE_ELEVENLABS_API_KEY` / `VITE_ELEVENLABS_VOICE_ID` in `.env.local` (git-ignored) seed `settings.voice` via `envVoiceConfig()`. The key is baked into `dist/`; never publish such a build.
+- Live captions (`openCaptions`, realtime WebSocket with a single-use token) are display only; the sent message still comes from `transcribe()`.
+- Test: `npm run test:voice`.
+- With `settings.voice.agentId` set (`VITE_ELEVENLABS_AGENT_ID`), voice mode is a live call with an ElevenLabs agent: `openAgent()` in `elevenlabs.ts` (raw WebSocket, no SDK), `src/lib/callAudio.ts` for mic and playback, `src/components/AgentVoice.tsx` for the screen. If the call fails, `VoiceOverlay` falls back to the turn-by-turn `LiveVoice`.
+- The agent writes its own replies, so it bypasses `generate()` and `qwen.ts`. Its LLM, voice and system prompt live in the ElevenLabs dashboard. After any change to `src/prompts/manifest.ts`, paste the new prompt into the agent and publish, or voice drifts from chat.
+- The classifier still runs on every user transcript (`src/lib/spoken.ts`): a crisis shows `CrisisCard` during the call, and `saveCall()` writes the call into the chat with mood and widget when it closes.
+- ElevenLabs stores agent calls on its side; privacy copy must say so.
+- Keep the agent's expressive mode off. Its tags made the voice sound sensual, which is wrong for a teen audience.
+
 ## Mood detection
 
 - All detection lives in `src/lib/lexicon.ts` (tokenise → stem → family match + phrases + clause-aware negation). `src/data/responses.ts` only maps family → reply bank. Do not add `text.includes()` keyword checks back.
@@ -47,8 +63,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - Sarcastic messages with no other signal get `Frustration` and `SARCASM_REPLIES` in `src/data/responses.ts`, rotating on `prior` like every other pool.
 - Canned replies must never repeat back-to-back. `mentiaReply(text, { prior })` rotates variants and switches to `ESCALATIONS[cat]` when a feeling repeats or the message is already severe. Pass `prior` (label/variant/escalated) from the store; `npm run test:lexicon` asserts both.
 
-- Follow-up buttons live in `src/data/followUps.ts`, keyed by emotion label, rendered in `Message.tsx`. `Reflective` gets no button. The lexicon suite asserts every other bank label is covered and each prompt routes back to the same bank.
-- Crisis gets no follow-up pill at all: `CrisisCard.tsx` renders inline under the reply in every mode and is the action. It leads with exactly one call button (112) and hides the other numbers behind **More numbers**; do not add a "Get support now" jump button back, and do not list four numbers in a row. The reply text must not repeat the numbers — point at the button.
+- Follow-up buttons live in `src/data/followUps.ts`, keyed by emotion label, rendered in `Message.tsx`. Crisis uses `action: 'support'` (focus the card), never a chat prompt. `Reflective` gets no button. The lexicon suite asserts every bank label is covered and each prompt routes back to the same bank.
 
 ## Live model instructions
 
@@ -62,7 +77,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 - `src/data/seedChats.ts` holds the example chats. Bump `SEED_VERSION` in `src/store.tsx` whenever you add one, or existing devices will never see it.
 - The bullying conversation (seed-5) must keep its safeguarding arc: name the behaviour, keep evidence, tell a trusted adult, then a plan. `npm run test:seeds` asserts this, so don't weaken it to a breathing tip.
-- Keep chat titles discreet; they are visible in the sidebar. A Mentia chat never quotes the person: `chatTitle()` in `src/lib/utils.ts` gives it a neutral title from `MENTIA_TITLES`. Chat and Work may use `titleFrom()`. Do not put a mood, a feeling label or the first message into a Mentia title — `npm run test:ui` asserts this.
+- Keep chat titles discreet; they are visible in the sidebar.
 
 ## Age-appropriate tone
 
@@ -73,21 +88,11 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 ## Privacy
 
 - Three modes must stay distinct in copy: temporary (memory only), on-device (localStorage, 50 chats / 30 days), hosted (not built).
-- Temporary chat is toggled from the composer's plus menu (the old standalone button made a 390px composer unusable). While it is on, the composer shows "Temporary · this chat is not saved" on phones: the thread's small print is desktop-only, so silence there would hide a privacy mode.
 - Retention is `pruneChats()` in `src/lib/utils.ts`, applied on load and before every save.
 - The live-model key is tab-only by default (`sessionStorage`) and moves to `localStorage` only when `settings.ai.remember` is on. `save('settings', ...)` always strips it, so the settings blob never carries a credential. `clearAll()` wipes both stores.
 - `deleteEverything()` in `src/store.tsx` calls `clearAll()` and resets state. `clearChats()` also clears moods — the check-ins are the sensitive part.
 - Tests: `npm run test:privacy`, `npm run test:qwen`, `npm run test:ui`.
 - Composer inserts (dictation, handoff opener) go through `createOneShot` in `src/lib/oneShot.ts`. Don't read them from React state inside an effect: StrictMode runs mount effects twice and the text gets pasted twice.
-
-## Human handoff ("Talk to a person")
-
-- Three steps, none skippable: choose a role, tick exactly which messages leave the chat, then the room. Logic is `src/lib/person.ts` (pure: `shareableMessages`, `SHARE_LIMIT`); UI is `src/components/PersonHandoff.tsx`.
-- The consent list must show the real text of every offered message, rendered with `Markdown` for assistant replies. Never truncate it, never summarise it, and never default a tick that the person cannot see.
-- Only a role, the training and the wait are shown. No counsellor name, photo or profile.
-- The room is always labelled a prototype: no counsellor is connected, it is not monitored, and nobody is alerted. Keep that copy in all three steps; the crisis card already says the same thing and the two must not disagree.
-- A message sent in the room stays local and is marked "Not delivered — prototype". Do not add a fake human reply; the example first message stays labelled "not from a real person".
-- The entry (`PersonEntry`) is Mentia-only and sits under the composer. It must not auto-send or auto-open the room.
 
 ## Ethics
 

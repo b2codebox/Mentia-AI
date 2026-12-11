@@ -266,7 +266,7 @@ Under every reply where a feeling was detected, the action row gets one contextu
 
 - The button text describes the feeling and never diagnoses it — Low mood stays *Want to talk about it?*.
 - `Reflective` (the "nothing matched" label) gets no button on purpose.
-- **Crisis is different:** the support card renders inline under the reply and there is no follow-up pill. The card leads with one call button (112) and puts the other numbers behind **More numbers**, so the stack is reply → one action, not reply → list → card → button.
+- **Crisis is different:** *Get support now* scrolls to and focuses the support card instead of sending a message, so it cannot loop back into the same reply.
 
 ### Chat/Work → Mentia AI handoff
 
@@ -281,7 +281,7 @@ In Chat and Work there is no mood layer and no support card, so when a reply ans
 `src/data/seedChats.ts` ships curated conversations so the product can be shown without typing a script live. Each ends on an assistant question, so opening one and replying continues the thread with full history.
 
 - **School is really hard right now** — a 13-year-old describing exam stress *and* bullying. The arc escalates properly: name the behaviour, keep the evidence, tell one adult who can act, then a script for what to say, then a small revision plan. It deliberately does **not** answer bullying with a breathing exercise.
-- **Fell out with my best friend**, **Exam week stress** — shorter examples with a concrete next step.
+- **Revision plan for science**, **Fell out with my best friend** — shorter arcs with a concrete next step.
 - Titles stay discreet ("School is really hard right now"), because a disclosure shouldn't be readable from the sidebar.
 
 All content is fictional. Adding a conversation means bumping `SEED_VERSION` in `src/store.tsx`, so devices that already have chats merge the new ones instead of resetting. `npm run test:seeds` checks structure and asserts the safeguarding arc is present.
