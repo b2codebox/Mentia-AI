@@ -80,7 +80,7 @@ function Inline({ text }: { text: string }) {
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-[#F4F4F2] dark:bg-[#141413]">
+    <div className="overflow-hidden rounded-xl border border-line bg-surface">
       <div className="flex items-center justify-between border-b border-line px-3 py-1.5 text-[14px] text-muted">
         <span className="font-mono">{lang}</span>
         <button
@@ -91,10 +91,10 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
               window.setTimeout(() => setCopied(false), 1600);
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 hover:bg-hover hover:text-ink"
+          className="pressable inline-flex items-center gap-1.5 rounded-xl px-2 py-1 hover:bg-hover hover:text-ink"
           aria-label={copied ? 'Code copied' : 'Copy code'}
         >
-          {copied ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+          {copied ? <Check size={15} aria-hidden className="icon-swap text-brand-ink" /> : <Copy size={15} aria-hidden />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="manifest" tests="46" failures="0">
+<testsuite name="manifest" tests="63" failures="0">
   <testcase name="version is semver"></testcase>
   <testcase name="version appears in the changelog"></testcase>
   <testcase name="changelog dates look like dates"></testcase>
@@ -42,6 +42,23 @@
   <testcase name="chat guardrail keeps ordinary frustration safe"></testcase>
   <testcase name="work prompt includes the shared guardrail"></testcase>
   <testcase name="work guardrail keeps ordinary frustration safe"></testcase>
+  <testcase name="think off is the base manifest unchanged"></testcase>
+  <testcase name="think on starts with the whole base manifest"></testcase>
+  <testcase name="think on only adds the deliberation section"></testcase>
+  <testcase name="every safety rule survives think mode"></testcase>
+  <testcase name="the ladder survives think mode"></testcase>
+  <testcase name="think forbids softening safety rules"></testcase>
+  <testcase name="think forbids lowering an escalation level"></testcase>
+  <testcase name="think keeps the reply shape (no essay)"></testcase>
+  <testcase name="think hides the working"></testcase>
+  <testcase name="the directive text is rendered for chat and work"></testcase>
+  <testcase name="chat keeps its guardrail in think mode"></testcase>
+  <testcase name="chat think prompt is the base plus the directive"></testcase>
+  <testcase name="chat think prompt adds the deliberation block"></testcase>
+  <testcase name="work keeps its guardrail in think mode"></testcase>
+  <testcase name="work think prompt is the base plus the directive"></testcase>
+  <testcase name="work think prompt adds the deliberation block"></testcase>
+  <testcase name="think prompt stays within a sane budget"></testcase>
   <testcase name="doc is in sync with the manifest"></testcase>
   <testcase name="doc states the current version"></testcase>
   <testcase name="doc includes the exact prompt"></testcase>

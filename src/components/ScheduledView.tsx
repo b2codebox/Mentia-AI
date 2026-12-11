@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Switch } from './Switch';
 import { BellRing, CalendarCheck, CalendarDays, CheckCircle2, Clock3, Sun } from 'lucide-react';
 import { useStore } from '../store';
 import { cx, todayISO } from '../lib/utils';
@@ -83,7 +84,7 @@ export function ScheduledView() {
                 value={formatTime(schedule.daily.time)}
                 onChange={(e) => setSchedule({ daily: { time: e.target.value || schedule.daily.time } })}
                 disabled={!schedule.daily.on}
-                className="rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[15px] tabular-nums outline-none focus:border-brand disabled:opacity-50"
+                className="rounded-xl border border-line bg-surface px-2 py-2 text-[15px] tabular-nums outline-none focus:border-brand disabled:opacity-50"
               />
             </label>
 
@@ -92,7 +93,7 @@ export function ScheduledView() {
               {schedule.daily.on ? (
                 checkedInToday ? (
                   <span className="inline-flex items-center gap-1.5 text-ink">
-                    <CheckCircle2 size={16} className="text-chart-green" aria-hidden /> Done today · next {describeDue(nextDailyAt, now)}
+                    <CheckCircle2 size={16} className="text-brand-ink" aria-hidden /> Done today · next {describeDue(nextDailyAt, now)}
                   </span>
                 ) : (
                   <span>Next {describeDue(nextDailyAt, now)}</span>
@@ -136,7 +137,7 @@ export function ScheduledView() {
                   value={schedule.weekly.day}
                   onChange={(e) => setSchedule({ weekly: { day: Number(e.target.value) } })}
                   disabled={!schedule.weekly.on}
-                  className="rounded-[10px] border border-line bg-surface px-2 py-1.5 text-[15px] text-ink outline-none focus:border-brand disabled:opacity-50"
+                  className="rounded-xl border border-line bg-surface px-2 py-2 text-[15px] text-ink outline-none focus:border-brand disabled:opacity-50"
                 >
                   {LONG_WEEKDAYS.map((d, i) => (
                     <option key={d} value={i}>
@@ -151,7 +152,7 @@ export function ScheduledView() {
                 value={formatTime(schedule.weekly.time)}
                 onChange={(e) => setSchedule({ weekly: { time: e.target.value || schedule.weekly.time } })}
                 disabled={!schedule.weekly.on}
-                className="rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[15px] tabular-nums outline-none focus:border-brand disabled:opacity-50"
+                className="rounded-xl border border-line bg-surface px-2 py-2 text-[15px] tabular-nums outline-none focus:border-brand disabled:opacity-50"
               />
             </div>
 
@@ -160,7 +161,7 @@ export function ScheduledView() {
               {schedule.weekly.on ? (
                 weekDone ? (
                   <span className="inline-flex items-center gap-1.5 text-ink">
-                    <CheckCircle2 size={16} className="text-chart-green" aria-hidden /> Reviewed this week · next{' '}
+                    <CheckCircle2 size={16} className="text-brand-ink" aria-hidden /> Reviewed this week · next{' '}
                     {describeDue(nextWeeklyAt, now)}
                   </span>
                 ) : (
@@ -221,27 +222,5 @@ function weekKeyOf(d: Date) {
 }
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      title={label}
-      onClick={() => onChange(!on)}
-      className={cx(
-        'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
-        on ? 'border-transparent bg-ink' : 'border-line bg-hover',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cx(
-          'inline-block h-4.5 w-4.5 transform rounded-full bg-surface shadow-sm transition-transform',
-          on ? 'translate-x-[22px]' : 'translate-x-[3px]',
-        )}
-        style={{ height: 18, width: 18 }}
-      />
-    </button>
-  );
+  return <Switch on={on} onChange={onChange} label={label} />;
 }

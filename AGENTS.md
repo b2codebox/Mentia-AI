@@ -146,3 +146,25 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 - GitHub Pages: `.github/workflows/deploy-pages.yml`; repo Settings → Pages → Source: **GitHub Actions**.
 - Publish from the workspace builds `dist/` and uploads it.
+
+
+## Inspirations / design direction
+
+- `docs/inspirations-guideline.md` compares outside references (21st.dev, OriginKit, Spell UI, Scrolltide/MotionSites, Fontshare, Coolors, details.so/Supahero, Backgrounds Supply, Bencho) against this UI with a phased, approval-gated plan. Phases 2+ need explicit approval; colour changes (Phase 6) and sound (Phase 7, approved opt-in/default-off) each need their own go-ahead.
+- Fonts are LIVE (owner shortlist, Dec 2026): Quilon = `Mentia Sans` (UI/body, 400/500/700), Rowan = `Mentia Display` (serif headings/greeting, 400/italic/700). woff2 in `public/fonts/` (Fontshare); `@font-face` in `src/index.css`, preloads in `index.html`, stacks in `tailwind.config.js`. Asserted in `test:ui` (live faces + wOF2 magic + preloads + type scale). Provenance in `public/fonts/README.md`; comparison vs Hugos/Inktera in `docs/font-shootout-2026-12.md` + `/font-specimen.html`. Do not swap faces unasked.
+
+
+## Unslop pass (Dec 2026)
+
+- No filler badges: TopBar status is icon-only; voice privacy lines are plain text; Settings modes show only `Current` on the active one; fictional counsellors carry no `Verified` claim. `test:ui` asserts these plus contrast floors (subtle >= 4.5:1 both themes, dark brand/white >= 4.5:1).
+- Icons/state use Mentia pine (`brand-ink`) and the `danger` token; no raw `red-*`/`text-chart-green` in components (crisis red is semantic, kept via token). Waveform bars use Mentia pastel stops.
+- Mono only for key material, code, shortcuts, literal wire fields. No decorative italics in chrome.
+- Feedback motion: `.icon-swap` (150ms), `.confirm-pulse`, `.pressable` in `src/index.css`; toast exits via pop-out at 2700ms before store clears at 2800ms.
+- Follow-up plan: `docs/new-eyes-review-2026-12.md` (sidebar filler, chevron rotate, focus audit, feedback coverage, unused confirm-pulse, dark chart audit, fonts). Approval-gated.
+
+- Phase 2 kinetic greeting shipped (`Greeting.tsx`, `.greeting-word`): Mentia mode only, 320ms rise+un-blur, 50ms stagger, aria-label sentence, plain under reduced motion; asserted in `test:ui`.
+- Font shoot-out in `docs/font-shootout-2026-12.md`: Quilon + Rowan implemented and LIVE (see Fonts bullet above); Tanker rejected (shouting caps), Inktera/Hugos rejected (personal-use demo licences; Hugos cold-corporate, Inktera illegible at chat sizes). Uploaded hugos/inktera zips arrived corrupted in transit — never used.
+- Phase 3 shipped (`src/lib/useTilt.ts`, `.tilt-card`): suggestion cards tilt ≤4° pointer-fine only (hover+fine+not-reduced, 200ms ease-move return, press via composed `scale`). Copy morph + mood selection verified from unslop pass; checkbox (EmailReminders), ModelPicker selected check, composer send ring and mood saved icon now animate via `.icon-swap`/`.confirm-pulse`. Asserted in `test:ui` (175 checks).
+- Phase 4+5 shipped: `.greeting-mesh`/`.grain-overlay` (Mentia empty state only, `--mesh-*` tokens, alpha 0.34/0.16) in ChatView; `src/lib/Reveal.tsx` reveal-once (IntersectionObserver, row-in, reduced-motion visible) wraps Check-in sections + Images tiles; thread edge fade above composer. All asserted in `test:ui` (189 checks). Remaining plan phases: 6 colour audit (separate approval if hues change), 7 sound (approved opt-in).
+- Phase 6+7 shipped: contrast audit locked in `docs/design-system.md` (all text tokens ≥4.5:1 light/dark/rail; chart series ≥3:1; fixes: light chart-cyan/green deepened, dark chart-pink lightened, rail subtle lightened — no hue family changed). Phase 7 sound: `src/lib/uiSound.ts`, `settings.uiSound` default OFF, Settings→General "Interface sounds" switch; send (store.send), receive (canned+live completion, gated off crisis/escalated), toggle (shared Switch). No error/crisis sound exists in the API. Asserted in `test:ui` (202 checks).
+- Serverless proxy (Vercel, Dec 2026): `api/chat.ts` + `api/voice.ts` hold provider keys SERVER-side (`AI_API_KEY`, `ELEVENLABS_API_KEY`, no VITE_ prefix — see `.env.example`). Browser enables proxy mode with the non-secret build vars `VITE_MENTIA_PROXY_CHAT=1` / `VITE_MENTIA_PROXY_VOICE=1`; clients then send sentinel keys (`PROXY_API_KEY`/`PROXY_VOICE_KEY` in qwen.ts/elevenlabs.ts) which the store strips before ANY persistence and Settings hides. No server key -> route 503 -> client falls back to demo/canned exactly as before. Direct typed-key mode unchanged. Asserted by `npm run test:proxy` (15 checks, mocked upstream). Never put real keys in `VITE_*` vars for a public deploy.

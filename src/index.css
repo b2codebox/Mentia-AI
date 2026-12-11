@@ -1,3 +1,54 @@
+/* Font pipeline — live faces (owner shortlist, Dec 2026): Quilon is the
+   Mentia Sans (UI/body grotesque), Rowan the Mentia Display (serif headings
+   + greeting). Files in public/fonts/ are Fontshare woff2 (latin subset,
+   fetched from the Fontshare CDN). font-display: swap keeps text visible
+   immediately; Tailwind stacks carry the fallbacks if a file ever 404s.
+   Licence: Fontshare's ITF licence permits web/commercial use — confirm
+   the current terms on fontshare.com before any public launch (see
+   docs/font-shootout-2026-12.md). */
+@font-face {
+  font-family: 'Mentia Sans';
+  src: url('/fonts/quilon-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mentia Sans';
+  src: url('/fonts/quilon-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mentia Sans';
+  src: url('/fonts/quilon-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mentia Display';
+  src: url('/fonts/rowan-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mentia Display';
+  src: url('/fonts/rowan-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mentia Display';
+  src: url('/fonts/rowan-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -14,15 +65,22 @@
     --line: 224 214 196;
     --ink: 38 34 28;
     --muted: 94 85 72;
-    /* 112,102,87 clears AA (4.5:1) on canvas, surface and sidebar. */
-    --subtle: 112 102 87;
+    --subtle: 103 93 78;
     --brand: 36 112 91;
     --brand-ink: 28 94 76;
     --shell: 27 51 44;
-    --chart-cyan: 34 179 211;
+    --chart-cyan: 14 128 158;
     --chart-pink: 194 71 159;
-    --chart-green: 33 157 99;
-    --danger: 190 58 58;
+    --chart-green: 22 130 80;
+    --danger: 168 48 48;
+    /* Phase 4 static mesh behind the Mentia greeting: pastel stops at low alpha
+       so ink contrast is untouched. RGB triplets let alpha vary by theme. */
+    --mesh-sun: 254 236 139;
+    --mesh-sky: 187 241 248;
+    --mesh-blush: 252 181 235;
+    --mesh-mint: 183 242 206;
+    --mesh-alpha: 0.34;
+    --grain-opacity: 0.03;
     color-scheme: light;
   }
 
@@ -36,14 +94,20 @@
     --line: 58 65 60;
     --ink: 238 234 225;
     --muted: 187 182 170;
-    --subtle: 148 144 133;
-    --brand: 47 135 110;
+    --subtle: 165 160 150;
+    --brand: 34 105 86;
     --brand-ink: 128 204 176;
     --shell: 14 18 16;
     --chart-cyan: 22 162 194;
-    --chart-pink: 187 61 147;
+    --chart-pink: 215 95 175;
     --chart-green: 34 160 102;
-    --danger: 236 120 120;
+    --danger: 255 150 150;
+    --mesh-sun: 254 236 139;
+    --mesh-sky: 187 241 248;
+    --mesh-blush: 252 181 235;
+    --mesh-mint: 183 242 206;
+    --mesh-alpha: 0.16;
+    --grain-opacity: 0.05;
     color-scheme: dark;
   }
 
@@ -57,7 +121,7 @@
     --line: 56 84 75;
     --ink: 241 236 225;
     --muted: 182 199 190;
-    --subtle: 148 171 160;
+    --subtle: 195 214 205;
     --brand: 233 196 124;
     --brand-ink: 233 196 124;
     color: rgb(var(--ink));
@@ -97,20 +161,60 @@
     border-radius: 6px;
   }
 
-  button {
+  button, a, [role='tab'], [role='menuitem'], [role='menuitemradio'], [role='switch'], label {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
+
+  /* Tabular numbers everywhere numerals can tick: timers, charts, badges,
+     times, counts. Prose is unaffected (font-feature only). */
+  body {
+    font-feature-settings: 'tnum' 1;
+  }
+  .tnum, td, th, time, [data-count] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Continuous corners: nested radii stay concentric by construction —
+     when a padded parent uses the uniform 12px radius, children that need
+     their own smaller corner use calc() so the curve never breaks.
+     Utility: rounded-inner = calc(var(--radius) - padding). */
+  :root {
+    --radius: 12px;
+    --radius-inner: calc(var(--radius) - 4px);
+  }
+  .rounded-inner { border-radius: var(--radius-inner); }
+
+  /* Safe-area helpers (mobile notch / home indicator). */
+  .safe-pb { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .safe-pt { padding-top: max(16px, env(safe-area-inset-top)); }
+  .safe-px { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 }
 
 @layer components {
   .icon-btn {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40;
   }
   .nav-row {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[15px] leading-6 text-ink transition-colors hover:bg-hover;
   }
   .menu {
-    @apply z-50 min-w-[220px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-fade-in;
+    @apply z-50 min-w-[220px] rounded-2xl border border-line bg-surface p-1.5 shadow-pop animate-pop-in;
+  }
+  .menu-exit {
+    animation: pop-out 100ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  }
+  .modal-exit {
+    animation: modal-out 160ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  }
+  .backdrop-exit {
+    animation: fade-out 120ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  }
+  .drawer-exit {
+    animation: drawer-out 160ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  }
+  .overlay-exit {
+    animation: fade-out 140ms cubic-bezier(0.5, 0, 0.75, 0) both;
   }
   .menu-item {
     @apply flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] text-ink outline-none hover:bg-hover focus-visible:bg-hover disabled:cursor-not-allowed disabled:opacity-50;
@@ -176,6 +280,25 @@
 @media (prefers-reduced-motion: reduce) {
   .breath-move {
     transition-duration: var(--breath-ms, 4s) !important;
+  }
+}
+
+/* "Get support now" flashes the crisis card so the jump is visible even when the
+   card is already on screen. Colour is a red-tinted ring, not a fill, so nothing
+   obscures the emergency numbers. */
+.support-flash {
+  animation: support-flash 1.5s ease-out;
+}
+
+@keyframes support-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgb(220 38 38 / 0);
+  }
+  15% {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 3px rgb(220 38 38 / 0);
   }
 }
 
@@ -264,4 +387,158 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* --- Motion system (docs/motion.md) -----------------------------------------
+   Rules: dropdowns 150ms in / 100ms out from scale 0.95; modals wind up
+   briefly (anticipation) then travel; exits are always shorter than entrances;
+   list rows stagger 50ms apart; travelling things ease in-out; daily UI has
+   no bounce. Follow-through: `.settle` children land after their container. */
+
+@layer components {
+  /* Switch knob: stretches along travel, squashes on arrival.
+     The knob span carries translate via inline style (--knob-x); this
+     keyframe rides transform so it composes with the class colour state. */
+  .knob {
+    transition: transform 180ms cubic-bezier(0.3, 1.4, 0.4, 1);
+    will-change: transform;
+  }
+  .knob[data-on='true'],
+  .knob[data-on='false'] {
+    animation: knob-stretch 180ms cubic-bezier(0.3, 1.4, 0.4, 1);
+  }
+  @keyframes knob-stretch {
+    0% { scale: 1 1; }
+    35% { scale: 1.28 0.82; }
+    70% { scale: 0.92 1.08; }
+    100% { scale: 1 1; }
+  }
+  /* Follow-through: description/support copy settles ~60ms after its card. */
+  .settle {
+    animation: settle-in 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+  }
+  @keyframes settle-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* Stagger helper — pair with animate-row-in and inline animationDelay
+     from staggerDelay(i). Capped in JS so long lists don't crawl. */
+  .stagger-row {
+    animation: row-in 240ms cubic-bezier(0.45, 0, 0.2, 1) both;
+  }
+}
+
+/* Check-in grid cards stagger 50ms apart (container children). */
+.stagger-grid > * {
+  animation: row-in 240ms cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+.stagger-grid > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-grid > *:nth-child(2) { animation-delay: 50ms; }
+.stagger-grid > *:nth-child(3) { animation-delay: 100ms; }
+.stagger-grid > *:nth-child(4) { animation-delay: 150ms; }
+
+/* Interactive cues: every clickable describes itself at rest, on hover, on press.
+   - cursor:pointer on real controls (buttons/links already get it via UA in
+     most browsers, but spelt out so nothing relies on defaults)
+   - press: 150ms ease-move scale to 0.97 — physics without bounce
+   - focus-visible ring is in base; hover colour stays per-component */
+@layer base {
+  button, a, [role='tab'], [role='menuitemradio'], [role='switch'] { cursor: pointer; }
+  /* Hover/press colour changes ease instead of snapping (150ms, ease-move). */
+  button, a { transition: background-color 150ms cubic-bezier(0.45, 0, 0.2, 1), color 150ms cubic-bezier(0.45, 0, 0.2, 1), border-color 150ms cubic-bezier(0.45, 0, 0.2, 1), opacity 150ms cubic-bezier(0.45, 0, 0.2, 1); }
+  button:active:not(:disabled), a:active, [role='tab']:active {
+    transform: scale(0.97);
+    transition: transform 150ms cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  button:disabled { cursor: not-allowed; }
+  /* Press must not fight elements that own their transform (suggestion cards lift, knobs travel). */
+  .press-lift:active { transform: translateY(-0.5px) scale(0.99); }
+  .knob, .no-press:active { transform: none; }
+}
+
+/* Useful feedback (unslop pass): the outcome is visible at the point of action.
+   - .icon-swap: copy->check / save states crossfade+scale 150ms (no bounce).
+   - .confirm-pulse: brief ring on a control whose action just landed.
+   - .save-check: check draws in via stroke-dashoffset (SVG icons opt in).
+   - .pressable: smooth background/colour/transform for rows and icon buttons
+     that previously snapped (transition-colors only). */
+.icon-swap { animation: icon-swap 150ms ease-move both; }
+@keyframes icon-swap {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+.confirm-pulse { animation: confirm-pulse 450ms ease-out both; }
+@keyframes confirm-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(var(--brand) / 0.45); }
+  100% { box-shadow: 0 0 0 6px rgb(var(--brand) / 0); }
+}
+.pressable { transition: background-color 150ms ease-move, color 150ms ease-move, border-color 150ms ease-move, box-shadow 150ms ease-move, transform 150ms ease-move; }
+
+/* Phase 2 kinetic greeting: words rise 6px and un-blur once (Mentia mode
+   only). 320ms ease-enter, staggered 50ms inline via staggerDelay. The global
+   reduced-motion clamp in this file already makes it inert there, and the
+   component also renders plain text under reduced motion. */
+.greeting-word {
+  animation: greeting-word 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform, filter;
+}
+@keyframes greeting-word {
+  from { opacity: 0; transform: translateY(6px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* Phase 3 tilt: suggestion cards lean toward the pointer (≤4°, pointer-fine
+   only — gated in useTilt.ts). 200ms ease-move return; transform itself is set
+   inline by the hook. While pressed, .press-lift:active wins (specificity:
+   class+pseudo over inline? No — inline wins. So the hook clears inline
+   transform on pointerdown via the .tilt-pressing guard below is NOT used;
+   instead press-lift carries !important-free override through `scale` prop
+   composition — see useTilt note. Simplest honest rule: :active transform
+   on .tilt-card uses the independent `scale` property so it composes with
+   the inline rotate instead of replacing it. */
+.tilt-card {
+  transition: transform 200ms cubic-bezier(0.45, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.45, 0, 0.2, 1), border-color 150ms cubic-bezier(0.45, 0, 0.2, 1);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.tilt-card:active { scale: 0.99; }
+
+/* Phase 4: static mesh + optional grain behind the empty-state greeting.
+   Pure CSS gradients in the Mentia pastel family — no WebGL, no video, no
+   animation (calm is the brand). Alpha comes from --mesh-alpha so dark mode
+   stays quiet. Grain is an inline SVG turbulence tile at 3-5% opacity. */
+.greeting-mesh {
+  background-image:
+    radial-gradient(55% 45% at 12% 8%, rgb(var(--mesh-sun) / var(--mesh-alpha)) 0%, transparent 65%),
+    radial-gradient(50% 50% at 88% 4%, rgb(var(--mesh-sky) / var(--mesh-alpha)) 0%, transparent 65%),
+    radial-gradient(60% 55% at 78% 72%, rgb(var(--mesh-blush) / var(--mesh-alpha)) 0%, transparent 65%),
+    radial-gradient(55% 50% at 18% 84%, rgb(var(--mesh-mint) / var(--mesh-alpha)) 0%, transparent 65%);
+}
+.grain-overlay {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: var(--grain-opacity, 0.03);
+}
+
+/* Sheet footers clear the home indicator without doubling desktop padding. */
+@media (max-width: 639px) {
+  .sheet-safe > :last-child {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Skeleton shimmer: respects the reduced-motion clamp (duration -> 0). */
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+}
+.skeleton-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(var(--surface) / 0.55) 50%, transparent 70%);
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }

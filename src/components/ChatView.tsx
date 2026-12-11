@@ -23,9 +23,14 @@ export function ChatView() {
         <div className="min-h-0 flex-1">
           <MessageList chat={activeChat} />
         </div>
-        <div className="mx-auto w-full max-w-thread px-3 pb-3 md:px-6">
-          <Composer showTemporaryNote />
-          {mode === 'mentia' && <PersonEntry />}
+        <div className="relative">
+          {/* Phase 5 thread edge fade: the thread dissolves into the canvas
+              where it meets the composer. Purely decorative; pinned
+              streaming scroll is untouched. */}
+          <div className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-gradient-to-b from-transparent to-canvas" aria-hidden />
+          <div className="safe-pb mx-auto w-full max-w-thread px-3 md:px-6">
+            <Composer />
+            {mode === 'mentia' && <PersonEntry />}
           <p className="mt-2 hidden text-center text-[14px] text-subtle md:block">
             {activeChat.demo
               ? 'Demo: a scripted conversation with a fictional person.'
@@ -34,21 +39,30 @@ export function ChatView() {
                 : 'Prototype: all replies are simulated locally.'}{' '}
             {temporary && !activeChat.demo && 'This temporary chat will not be saved.'}
           </p>
+          </div>
         </div>
       </div>
     );
   }
 
-  // empty state
+  // empty state. Phase 4: in Mentia mode only, a static pastel mesh + fine
+  // grain sit behind the greeting (pure CSS, no motion). Chat/Work stay on
+  // the plain canvas — Mentia pastels mark Mentia moments only.
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[760px] flex-col px-4 pb-6 pt-6 md:justify-center md:px-8 md:pb-[8vh] md:pt-0">
+    <div className="scroll-thin relative h-full overflow-y-auto">
+      {mode === 'mentia' && (
+        <>
+          <div className="greeting-mesh pointer-events-none absolute inset-0" aria-hidden />
+          <div className="grain-overlay pointer-events-none absolute inset-0" aria-hidden />
+        </>
+      )}
+      <div className="relative mx-auto flex min-h-full w-full max-w-[760px] flex-col px-4 pb-6 pt-6 md:justify-center md:px-8 md:pb-[8vh] md:pt-0">
         {temporary && (
           <p className="mb-4 text-[15px] text-muted">Temporary chat · this conversation won’t appear in Recent chats</p>
         )}
         <Greeting mode={mode} />
         {mode === 'mentia' && <PersonEntry />}
-        <div className={mode === 'mentia' ? 'mt-4' : 'mt-7'}>
+        <div className="mt-7">
           <SuggestionCards mode={mode} onPick={pick} />
         </div>
         <div className="mt-4">

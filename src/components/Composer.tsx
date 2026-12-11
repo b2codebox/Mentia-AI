@@ -11,7 +11,7 @@ const SAMPLE_FILES: Array<Omit<Attachment, 'id'>> = [
   { name: 'reflection-journal.docx', kind: 'file' },
 ];
 
-export function Composer({ autoFocus = false, showTemporaryNote = false }: { autoFocus?: boolean; showTemporaryNote?: boolean }) {
+export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
   const {
     mode,
     send,
@@ -29,6 +29,8 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [pulsing, setPulsing] = useState(false);
+  const pulseTimer = useRef<number | null>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileCount = useRef(0);
@@ -57,6 +59,9 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
   const submit = () => {
     if (busy || !hasContent) return;
     send(text, attachments);
+    setPulsing(true);
+    if (pulseTimer.current) window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => setPulsing(false), 500);
     setText('');
     setAttachments([]);
   };
@@ -65,18 +70,12 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
 
   return (
     <div className="w-full">
-      {/* Moving the toggle into the menu removed its on-screen state. On a phone
-          the thread's small print is hidden, so say it here instead. The empty
-          state already has a banner, so this is only for an open thread. */}
-      {temporary && showTemporaryNote && (
-        <p className="mb-1.5 flex items-center justify-center gap-1.5 text-[13px] text-muted md:hidden">
-          <CircleDashed size={14} aria-hidden /> Temporary · this chat is not saved
-        </p>
-      )}
       <div
         className={cx(
           'rounded-3xl border border-line bg-surface shadow-composer transition-colors focus-within:border-brand/60',
           attachments.length > 0 && 'pt-3',
+          // Phase 3: a single confirmation ring at the point of sending.
+          pulsing && 'confirm-pulse',
         )}
       >
         {attachments.length > 0 && (
@@ -118,7 +117,7 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
           className="scroll-thin block max-h-[200px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[16px] leading-6 text-ink outline-none placeholder:text-subtle"
         />
 
-        <div className="flex items-center gap-1 px-2.5 pb-2.5">
+        <div className="flex items-center gap-1 px-2 pb-2">
           <button
             ref={plusRef}
             type="button"
@@ -161,27 +160,23 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
             >
               <Plug size={18} aria-hidden /> Connect apps
             </button>
-            {/* Temporary chat changes how this conversation is stored, so it
-                stays one tap from where you type. It lives in this menu rather
-                than in the row: on a 390px phone its old 40px button left the
-                text field about 128px wide. */}
-            <div className="my-1 border-t border-line" />
-            <button
-              role="menuitem"
-              className="menu-item"
-              aria-pressed={temporary}
-              title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
-              onClick={() => {
-                setPlusOpen(false);
-                setTemporary(!temporary);
-              }}
-            >
-              <CircleDashed size={18} aria-hidden />
-              <span className="flex-1">Temporary chat</span>
-              <span className="text-[13px] text-muted">{temporary ? 'On · not saved' : 'Off'}</span>
-            </button>
           </Popover>
 
+          {/* Temporary chat sits with the composer now: it changes how this one
+              conversation is stored, so it belongs next to where you type. */}
+          <button
+            type="button"
+            onClick={() => setTemporary(!temporary)}
+            aria-pressed={temporary}
+            aria-label={temporary ? 'Turn off temporary chat' : 'Turn on temporary chat'}
+            title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
+            className={cx(
+              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition duration-150 ease-move',
+              temporary ? 'bg-ink text-canvas' : 'text-muted hover:bg-hover hover:text-ink',
+            )}
+          >
+            <span key={temporary ? 'temp-on' : 'temp-off'} className={temporary ? 'icon-swap inline-flex' : 'inline-flex'}><CircleDashed size={20} aria-hidden /></span>
+          </button>
 
           <button
             type="button"
@@ -194,7 +189,7 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
                 : 'Off: reply immediately. Turn on to add a moment of deliberation.'
             }
             className={cx(
-              'hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[16px] transition-colors sm:inline-flex md:px-3',
+              'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-[16px] transition-colors md:px-3',
               think ? 'bg-brand/10 text-brand-ink' : 'text-muted hover:bg-hover hover:text-ink',
             )}
           >

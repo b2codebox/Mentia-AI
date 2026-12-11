@@ -31,8 +31,6 @@ export function buildHandoffChat(
 
   return {
     id: uid(),
-    // A Mentia chat never shows the person's words in the sidebar, so the
-    // handoff gets the same discreet title as any other Mentia chat.
     title: chatTitle('mentia', userText || opener, opts.titleIndex),
     mode: 'mentia',
     model: 'mentia-1',

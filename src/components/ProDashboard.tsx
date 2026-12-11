@@ -85,7 +85,7 @@ function DemoCall({ req, onEnd }: { req: SampleRequest; onEnd: () => void }) {
         <button type="button" onClick={() => setCamera((v) => !v)} aria-pressed={!camera} aria-label={camera ? 'Turn camera off' : 'Turn camera on'} className={cx(round, camera ? 'border-white/20 bg-white/10' : 'border-white bg-white text-black')}>
           {camera ? <Video size={20} aria-hidden /> : <VideoOff size={20} aria-hidden />}
         </button>
-        <button ref={endRef} type="button" onClick={onEnd} aria-label="End call" className={cx(round, 'h-14 w-14 border-red-500 bg-red-600 hover:bg-red-500')}>
+        <button ref={endRef} type="button" onClick={onEnd} aria-label="End call" className={cx(round, 'h-14 w-14 border-danger bg-danger hover:opacity-90')}>
           <PhoneOff size={22} aria-hidden />
         </button>
       </div>

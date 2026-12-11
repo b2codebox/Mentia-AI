@@ -3,6 +3,7 @@ import { Camera, Check, Copy, FileText, Image as ImageIcon, MessageSquare, Penci
 import { SAFETY_NOTE } from '../config';
 import { followUpFor, handoffFor, handoffOpener } from '../data/followUps';
 import { analyse } from '../lib/lexicon';
+import { revealSupport } from '../lib/revealSupport';
 import { MentiaMark } from './Icons';
 import { MentiaGlow } from './MentiaGlow';
 import { useStore } from '../store';
@@ -20,7 +21,7 @@ function ActionButton({ label, onClick, pressed, children }: { label: string; on
       aria-label={label}
       title={label}
       aria-pressed={pressed}
-      className={cx('inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-hover hover:text-ink', pressed ? 'text-ink' : 'text-subtle')}
+      className={cx('pressable inline-flex h-9 w-9 items-center justify-center rounded-xl hover:bg-hover hover:text-ink', pressed ? 'text-brand-ink' : 'text-muted')}
     >
       {children}
     </button>
@@ -124,7 +125,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
           </form>
         ) : (
           message.content && (
-            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand px-4 py-2.5 text-[16px] leading-7 text-white md:max-w-[70%]">
+            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand px-4 py-2 text-[16px] leading-7 text-white md:max-w-[70%]">
               {message.content}
             </div>
           )
@@ -132,7 +133,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
         {!editing && (
           <div className="flex gap-0.5">
             <ActionButton label="Copy message" onClick={copy}>
-              {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+              {copied ? <Check size={17} aria-hidden className="icon-swap text-brand-ink" /> : <Copy size={17} aria-hidden />}
             </ActionButton>
             {!carried && (
               <ActionButton
@@ -153,30 +154,30 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
   }
 
   return (
-    <div className="flex items-start gap-3">
+    <div className="animate-fade-in flex items-start gap-3">
       <span className="mt-0.5 hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-brand-ink sm:inline-flex" aria-hidden>
         {showEmotion ? <MentiaMark size={18} /> : <MessageSquare size={15} />}
       </span>
       <div className="min-w-0 flex-1">
       <Markdown source={message.content} />
-      {streaming && <span className="ml-0.5 inline-block h-4 w-2 animate-dot-pulse rounded-sm bg-ink align-[-2px]" aria-hidden />}
-      {message.stopped && <p className="mt-2 text-[14px] italic text-muted">Response stopped</p>}
+      {streaming && <span className="ml-0.5 inline-block h-4 w-2 animate-dot-pulse rounded-xl bg-ink align-[-2px]" aria-hidden />}
+      {message.stopped && <p className="mt-2 text-[14px] text-muted">Response stopped</p>}
 
       {!streaming && (message.widget === 'crisis' || crisisHere) && (
-        <div id={`support-${message.id}`} tabIndex={-1} className="scroll-mt-4 rounded-2xl outline-none">
+        <div id={`support-${message.id}`} tabIndex={-1} className="settle scroll-mt-4 rounded-2xl outline-none">
           <CrisisCard />
         </div>
       )}
 
       {!streaming && message.widget === 'breathing' && (
-        <div className="mt-4">
+        <div className="settle mt-4">
           <BreathingCard />
         </div>
       )}
 
       {showSafety && !streaming && message.widget !== 'crisis' && (
-        <p className="mt-4 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2.5 text-[15px] leading-6 text-muted">
-          <ShieldCheck size={18} className="mt-[3px] shrink-0 text-chart-green" aria-hidden />
+        <p className="settle mt-4 flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[15px] leading-6 text-muted">
+          <ShieldCheck size={18} className="mt-[3px] shrink-0 text-brand-ink" aria-hidden />
           {SAFETY_NOTE}
         </p>
       )}
@@ -184,7 +185,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
       {quiet && (
         <div className="mt-2 flex items-center gap-0.5" aria-label="Message actions">
           <ActionButton label="Copy reply" onClick={copy}>
-            {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+            {copied ? <Check size={17} aria-hidden className="icon-swap text-brand-ink" /> : <Copy size={17} aria-hidden />}
           </ActionButton>
         </div>
       )}
@@ -195,26 +196,33 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
             <button
               type="button"
               onClick={() => {
+                if (followUp.action === 'support') {
+                  // Never fail silently: if the card is gone, say what to do instead.
+                  if (!revealSupport(message.id)) {
+                    showToast('Support card unavailable. If you are in danger, call 112 (EU/UK) or 911 (US).');
+                  }
+                  return;
+                }
                 if (!followUp.prompt || streamingId) return;
                 send(followUp.prompt);
               }}
-              disabled={!!streamingId}
-              title={`Send: ${followUp.prompt}`}
+              disabled={followUp.action !== 'support' && !!streamingId}
               data-demo="followup"
+              title={followUp.action === 'support' ? 'Jump to support options' : `Send: ${followUp.prompt}`}
               className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[14px] font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Sparkles size={14} aria-hidden className="shrink-0 text-chart-green" />
+              <Sparkles size={14} aria-hidden className="shrink-0 text-brand-ink" />
               {followUp.label}
             </button>
           )}
           <ActionButton label="Copy reply" onClick={copy}>
-            {copied ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+            {copied ? <Check size={17} aria-hidden className="icon-swap text-brand-ink" /> : <Copy size={17} aria-hidden />}
           </ActionButton>
           <ActionButton label="Good response" pressed={message.feedback === 'up'} onClick={() => setFeedback(message.id, 'up')}>
-            <ThumbsUp size={17} fill={message.feedback === 'up' ? 'currentColor' : 'none'} aria-hidden />
+            <ThumbsUp key={message.feedback === 'up' ? 'up-on' : 'up-off'} size={17} className={message.feedback === 'up' ? 'icon-swap' : undefined} fill={message.feedback === 'up' ? 'currentColor' : 'none'} aria-hidden />
           </ActionButton>
           <ActionButton label="Bad response" pressed={message.feedback === 'down'} onClick={() => setFeedback(message.id, 'down')}>
-            <ThumbsDown size={17} fill={message.feedback === 'down' ? 'currentColor' : 'none'} aria-hidden />
+            <ThumbsDown key={message.feedback === 'down' ? 'down-on' : 'down-off'} size={17} className={message.feedback === 'down' ? 'icon-swap' : undefined} fill={message.feedback === 'down' ? 'currentColor' : 'none'} aria-hidden />
           </ActionButton>
           <ActionButton label="Regenerate reply" onClick={() => regenerate(message.id)}>
             <RefreshCw size={17} aria-hidden />

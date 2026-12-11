@@ -39,7 +39,7 @@ export function ModelPicker() {
         className="inline-flex min-w-0 items-center gap-1 rounded-full px-3 py-1.5 text-[14px] font-medium text-muted hover:bg-hover hover:text-ink"
       >
         <span className="truncate">{live ? settings.ai.model : current.label}</span>
-        {live && <Zap size={15} className="shrink-0 text-chart-green" aria-hidden />}
+        {live && <Zap size={15} className="shrink-0 text-brand-ink" aria-hidden />}
         <ChevronDown size={18} className="shrink-0 text-subtle" aria-hidden />
       </button>
 
@@ -48,7 +48,6 @@ export function ModelPicker() {
           <>
             <div className="flex items-start gap-2 px-3 py-2" role="menuitemradio" aria-checked="true">
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] text-muted">Live backend</span>
                 <span className="block truncate font-medium">{settings.ai.model}</span>
                 <span className="block truncate text-[13px] text-muted">{liveHost}</span>
               </span>
@@ -87,7 +86,7 @@ export function ModelPicker() {
               <span className="block font-medium">{m.label}</span>
               <span className="block text-[14px] text-muted">{m.description}</span>
             </span>
-            {!live && m.id === model && <Check size={18} className="mt-1 text-ink" aria-hidden />}
+            {!live && m.id === model && <Check key="sel" size={18} className="icon-swap mt-1 text-brand-ink" aria-hidden />}
           </button>
         ))}
 

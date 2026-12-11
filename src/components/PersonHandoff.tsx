@@ -306,7 +306,7 @@ export function PersonHandoff() {
         <div className="flex h-[min(78dvh,620px)] flex-col">
           <div className="shrink-0 border-b border-line px-5 pb-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-2.5 py-0.5 text-[13px] font-medium text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-danger/40 bg-danger/10 px-2.5 py-0.5 text-[13px] font-medium text-danger">
                 Prototype room
               </span>
               <span role="status" className="text-[14px] text-muted">
@@ -336,7 +336,7 @@ export function PersonHandoff() {
 
           <div ref={roomScroll} className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             <p className="flex items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2.5 text-[14px] leading-6 text-muted">
-              <ShieldCheck size={17} className="mt-[3px] shrink-0 text-chart-green" aria-hidden />
+              <ShieldCheck size={17} className="mt-[3px] shrink-0 text-brand-ink" aria-hidden />
               <span>
                 Nobody is connected. This room is not monitored, and nobody is alerted when you write here. Nothing
                 you type is sent.
@@ -414,7 +414,7 @@ export function PersonHandoff() {
 function PrototypeNote() {
   return (
     <p className="flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 text-[14px] leading-5 text-muted">
-      <ShieldCheck size={16} className="shrink-0 text-chart-green" aria-hidden />
+      <ShieldCheck size={16} className="shrink-0 text-brand-ink" aria-hidden />
       <span>
         <strong className="font-medium text-ink">Prototype:</strong> nobody is connected, monitoring or alerted.
       </span>

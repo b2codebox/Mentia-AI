@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import type { Chat } from '../types';
 import { MentiaMark } from './Icons';
 import { Message } from './Message';
+import { MessageSkeleton } from './Skeleton';
 
 export function MessageList({ chat }: { chat: Chat }) {
   const { streamingId, thinking } = useStore();
@@ -69,8 +70,9 @@ export function MessageList({ chat }: { chat: Chat }) {
             )}
           </Fragment>
         ))}
+        {thinking && <MessageSkeleton />}
         {thinking && (
-          <div className="flex items-center gap-2.5 text-[16px] text-muted" role="status">
+          <div className="sr-only flex items-center gap-2.5 text-[16px] text-muted" role="status">
             {isMentia ? <MentiaMark size={22} className="animate-ring-spin" /> : <span className="h-3.5 w-3.5 animate-dot-pulse rounded-full bg-ink" aria-hidden />}
             <span>Thinking…</span>
             <span className="flex gap-1" aria-hidden>

@@ -126,7 +126,7 @@ export function VideoCallPreview({ person, joined, onLeave, children }: Props) {
           type="button"
           data-demo="person-leave"
           onClick={onLeave}
-          className="inline-flex h-12 items-center gap-2 rounded-full bg-red-600 px-5 text-[15px] font-medium text-white hover:bg-red-700"
+          className="inline-flex h-12 items-center gap-2 rounded-full bg-danger px-5 text-[15px] font-medium text-white hover:opacity-90"
         >
           <PhoneOff size={18} aria-hidden /> End call
         </button>
