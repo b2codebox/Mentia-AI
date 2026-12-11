@@ -17,7 +17,7 @@ import { useStore } from '../store';
 import { cx } from '../lib/utils';
 import { Modal } from './Modal';
 
-const STEPS = ['Account', 'Licence', 'Digital ID', 'Done'] as const;
+const STEPS = ['Account', 'Licence & ID', 'Done'] as const;
 
 const DEMO_NOTE = 'Demo · nothing is checked and no data leaves this device.';
 
@@ -42,8 +42,8 @@ function Field({
 const input = 'w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[15px] outline-none focus:border-brand';
 
 /**
- * Sign-up for a licensed professional, as a demo. Four steps: account, licence,
- * a simulated Digital ID check, done. "Auto-fill demo details" fills every
+ * Sign-up for a licensed professional, as a demo. Three steps: account, licence
+ * with a simulated Digital ID check, done. "Auto-fill demo details" fills every
  * field in one click. Only the profile is kept; the password never is.
  */
 export function ProRegister() {
@@ -73,7 +73,15 @@ export function ProRegister() {
     setVerifying(false);
   }, [open]);
 
+  /** An edited form is no longer the one that was checked. */
+  const resetCheck = () => {
+    clearTimers();
+    setChecked(0);
+    setVerifying(false);
+  };
+
   const set = <K extends keyof ProForm>(k: K, v: ProForm[K]) => {
+    resetCheck();
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
   };
@@ -86,8 +94,10 @@ export function ProRegister() {
   const verified = checked === VERIFY_STEPS.length;
 
   const verify = () => {
-    clearTimers();
-    setChecked(0);
+    const e = licenceErrors(form);
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    resetCheck();
     setVerifying(true);
     let at = 0;
     VERIFY_STEPS.forEach((s, i) => {
@@ -107,12 +117,7 @@ export function ProRegister() {
       setErrors(e);
       if (Object.keys(e).length) return;
     }
-    if (step === 1) {
-      const e = licenceErrors(form);
-      setErrors(e);
-      if (Object.keys(e).length) return;
-    }
-    if (step === 2 && !verified) return;
+    if (step === 1 && !verified) return;
     setStep((s) => s + 1);
   };
 
@@ -144,6 +149,7 @@ export function ProRegister() {
             type="button"
             data-demo="pro-autofill"
             onClick={() => {
+              resetCheck();
               setForm(DEMO_FORM);
               setErrors({});
             }}
@@ -210,11 +216,7 @@ export function ProRegister() {
             <p className="rounded-xl bg-track/60 px-3 py-2 text-[13px] text-muted">
               Issued by: <span className="font-medium text-ink">{ISSUERS[form.country]}</span>. Only licensed professionals can register; there are no volunteer accounts.
             </p>
-          </div>
-        )}
 
-        {step === 2 && (
-          <div className="mt-4">
             <div className="rounded-2xl border border-line bg-canvas p-4">
               <div className="flex items-center gap-3">
                 <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand-ink">
@@ -257,11 +259,11 @@ export function ProRegister() {
                 </button>
               )}
             </div>
-            <p className="mt-2 text-[13px] text-muted">{DEMO_NOTE}</p>
+            <p className="text-[13px] text-muted">{DEMO_NOTE}</p>
           </div>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <div className="mt-5 text-center">
             <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               <BadgeCheck size={30} aria-hidden />
@@ -287,15 +289,15 @@ export function ProRegister() {
 
         {/* footer */}
         <div className="mt-5 flex items-center justify-between gap-2">
-          {step > 0 && step < 3 ? (
+          {step > 0 && step < 2 ? (
             <button type="button" className="pill-btn" onClick={() => setStep((s) => s - 1)} disabled={verifying}>
               Back
             </button>
           ) : (
             <span />
           )}
-          {step < 3 ? (
-            <button type="button" data-demo="pro-next" className="primary-btn" onClick={next} disabled={step === 2 && !verified}>
+          {step < 2 ? (
+            <button type="button" data-demo="pro-next" className="primary-btn" onClick={next} disabled={step === 1 && !verified}>
               Continue
             </button>
           ) : (

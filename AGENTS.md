@@ -119,7 +119,7 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 
 ## Professional sign-up (demo)
 
-- "Register as a professional" in the account menu opens `ProRegister.tsx` (account → licence → Digital ID → done); once registered the row reads "Professional dashboard" and opens `ProDashboard.tsx`, a full-screen view over the app. Logic is pure in `src/lib/pro.ts`; `npm run test:pro` covers it.
+- "Register as a professional" in the account menu opens `ProRegister.tsx` (account → licence + Digital ID on one step → done); once registered the row reads "Professional dashboard" and opens `ProDashboard.tsx`, a full-screen view over the app. Logic is pure in `src/lib/pro.ts`; `npm run test:pro` covers it.
 - It is a standalone demo, not connected to the user side: requests are `SAMPLE_REQUESTS` (labelled **Sample**, initial + age only, no crisis content), never real handoffs. "Take call" opens a drawn call screen labelled "Demo call · not a real person" that never requests the camera or microphone.
 - The ID check is a generic, made-up "Digital ID" (timed animation, `VERIFY_STEPS`). Do not name or brand a real government eID scheme. Keep "Demo · nothing is checked" on the ID and done steps.
 - Roles come from `ROLES`, so only licensed roles can register. "Auto-fill demo details" uses a made-up person on `example.com`.
