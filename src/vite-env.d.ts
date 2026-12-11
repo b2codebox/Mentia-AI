@@ -23,6 +23,10 @@ interface ImportMetaEnv {
   readonly VITE_QWEN_API_KEY?: string;
   readonly VITE_QWEN_BASE_URL?: string;
   readonly VITE_QWEN_MODEL?: string;
+  /** '1' = use the serverless /api/chat proxy (no browser key). See api/chat.ts. */
+  readonly VITE_MENTIA_PROXY_CHAT?: string;
+  /** '1' = use the serverless /api/voice proxy (no browser key). See api/voice.ts. */
+  readonly VITE_MENTIA_PROXY_VOICE?: string;
 }
 
 interface ImportMeta {

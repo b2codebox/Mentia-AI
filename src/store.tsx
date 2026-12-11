@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
 import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
-import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
-import { DEFAULT_VOICE, envVoiceConfig } from './lib/elevenlabs';
+import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, proxyAIConfig, PROXY_API_KEY, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
+import { DEFAULT_VOICE, envVoiceConfig, proxyVoiceConfig, PROXY_VOICE_KEY } from './lib/elevenlabs';
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
@@ -139,7 +139,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // A build made with VITE_AI_API_KEY starts live. A key the user chose to
     // remember (localStorage) or typed in this tab (sessionStorage) wins.
     const seeded = envAIConfig();
-    const remembered = load<string>('aiKey', '');
+    const proxySeed = proxyAIConfig();
+    const rememberedRaw = load<string>('aiKey', '');
+    const remembered = rememberedRaw === PROXY_API_KEY ? '' : rememberedRaw;
     const ai = { ...DEFAULT_AI, ...(saved.ai ?? {}), ...seeded };
     // `schedule` arrived later than the first saved settings blobs: merge each
     // half so an older device gets defaults instead of undefined.
@@ -150,8 +152,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // `reminders` is newer still: an older blob has no opt-in at all, which
     // must read as "not opted in", never as a half-filled consent.
     const reminders = { ...DEFAULT_REMINDERS, ...(saved.reminders ?? {}) };
-    const rememberedVoice = load<string>('voiceKey', '');
+    const rememberedVoiceRaw = load<string>('voiceKey', '');
+    const rememberedVoice = rememberedVoiceRaw === PROXY_VOICE_KEY ? '' : rememberedVoiceRaw;
     const seededVoice = envVoiceConfig();
+    const proxyVoiceSeed = proxyVoiceConfig();
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
@@ -160,13 +164,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...DEFAULT_VOICE,
         ...(saved.voice ?? {}),
         ...seededVoice,
-        apiKey: rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
+        // Proxy seed only fills a blank key: a key the user typed wins.
+        ...(proxyVoiceSeed && !rememberedVoice && !loadSession('voiceKey') && !seededVoice.apiKey ? proxyVoiceSeed : {}),
+        apiKey:
+          proxyVoiceSeed && !rememberedVoice && !loadSession('voiceKey') && !seededVoice.apiKey
+            ? PROXY_VOICE_KEY
+            : rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
         remember: !!rememberedVoice && !loadSession('voiceKey'),
       },
       reminders,
       ai: {
         ...ai,
-        apiKey: remembered || loadSession('aiKey') || seeded.apiKey,
+        // Proxy seed only fills a blank key; a typed/remembered key wins and
+        // stays direct. The sentinel is stripped again before any save.
+        ...(proxySeed && !remembered && !loadSession('aiKey') && !seeded.apiKey ? proxySeed : {}),
+        apiKey:
+          proxySeed && !remembered && !loadSession('aiKey') && !seeded.apiKey
+            ? PROXY_API_KEY
+            : remembered || loadSession('aiKey') || seeded.apiKey,
         remember: !!remembered && !loadSession('aiKey'),
       },
     };
@@ -204,12 +219,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // localStorage (opted in with "remember") or sessionStorage (tab only).
     save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' }, voice: { ...settings.voice, apiKey: '' } });
     const keep = (name: string, key: string, remember: boolean) => {
-      if (remember && key) {
-        save(name, key);
+      // Proxy sentinels are deployment flags, not credentials: never persist
+      // them (a returning device re-seeds from the build config instead).
+      const cleanKey = key === PROXY_API_KEY || key === PROXY_VOICE_KEY ? '' : key;
+      if (remember && cleanKey) {
+        save(name, cleanKey);
         removeSession(name);
-      } else {
-        saveSession(name, key);
+      } else if (cleanKey) {
+        saveSession(name, cleanKey);
         remove(name);
+      } else {
+        remove(name);
+        removeSession(name);
       }
     };
     keep('aiKey', settings.ai.apiKey, settings.ai.remember);

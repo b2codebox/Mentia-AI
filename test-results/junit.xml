@@ -1,43 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="qwen-client" tests="40" failures="0">
-  <testcase name="parses a content delta"></testcase>
-  <testcase name="ignores the [DONE] sentinel"></testcase>
-  <testcase name="ignores SSE comments"></testcase>
-  <testcase name="ignores an empty delta"></testcase>
-  <testcase name="survives malformed JSON"></testcase>
-  <testcase name="assembles tokens split across chunks"></testcase>
-  <testcase name="reports tokens incrementally"></testcase>
-  <testcase name="surfaces the provider error message"></testcase>
-  <testcase name="parses array-shaped (Gemini) errors"></testcase>
-  <testcase name="adds an actionable hint on 400"></testcase>
-  <testcase name="detects a retired model name"></testcase>
-  <testcase name="keeps long provider errors readable"></testcase>
-  <testcase name="explains blocked/CORS requests"></testcase>
-  <testcase name="treats an empty stream as an error"></testcase>
-  <testcase name="requires a key before going live"></testcase>
-  <testcase name="ready once enabled with key, url and model"></testcase>
-  <testcase name="system prompt comes first"></testcase>
-  <testcase name="trims history to the last 8 turns"></testcase>
-  <testcase name="keeps the most recent turn"></testcase>
-  <testcase name="default request is unchanged"></testcase>
-  <testcase name="default request sends no reasoning field"></testcase>
-  <testcase name="think alone does not send reasoning_effort"></testcase>
-  <testcase name="think alone keeps the token budget"></testcase>
-  <testcase name="no host is claimed to support reasoning without evidence"></testcase>
-  <testcase name="reasoning opt-in is honoured when think is on"></testcase>
-  <testcase name="reasoning opt-in raises the token budget"></testcase>
-  <testcase name="reasoning uses temperature 1, as reasoning models expect"></testcase>
-  <testcase name="reasoning is not sent when think is off"></testcase>
-  <testcase name="usesReasoning needs think on"></testcase>
-  <testcase name="usesReasoning is off by default"></testcase>
-  <testcase name="the body still streams"></testcase>
-  <testcase name="the body names the configured model"></testcase>
-  <testcase name="think off sends the base manifest"></testcase>
-  <testcase name="think on sends a superset of the manifest"></testcase>
-  <testcase name="think on adds deliberation, not replacement"></testcase>
-  <testcase name="chat keeps its guardrail in think mode"></testcase>
-  <testcase name="work keeps its guardrail in think mode"></testcase>
-  <testcase name="store passes think to the prompt"></testcase>
-  <testcase name="store passes think to the request"></testcase>
-  <testcase name="store extends the stall guard for reasoning"></testcase>
-</testsuite>
+<testsuites><testsuite name="proxy" tests="15" failures="0">
+    <testcase classname="proxy" name="no env -> both proxies null (demo mode)"/>
+    <testcase classname="proxy" name="env trimmed, defaults applied"/>
+    <testcase classname="proxy" name="chat answers 503 without a server key"/>
+    <testcase classname="proxy" name="chat streams provider SSE through at 200"/>
+    <testcase classname="proxy" name="chat upstream uses the SERVER key"/>
+    <testcase classname="proxy" name="no sentinel/browser key in upstream body"/>
+    <testcase classname="proxy" name="chat rejects malformed messages (400)"/>
+    <testcase classname="proxy" name="chat rejects non-POST (405)"/>
+    <testcase classname="proxy" name="voice answers 503 without a server key"/>
+    <testcase classname="proxy" name="voice lists voices"/>
+    <testcase classname="proxy" name="voice upstream carries server xi-api-key"/>
+    <testcase classname="proxy" name="voice transcribes"/>
+    <testcase classname="proxy" name="voice synthesizes with auto-picked voice"/>
+    <testcase classname="proxy" name="voice mints realtime token"/>
+    <testcase classname="proxy" name="voice rejects unknown action (400)"/>
+</testsuite></testsuites>

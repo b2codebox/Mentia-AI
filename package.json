@@ -17,7 +17,8 @@
     "test:voice": "node scripts/check-voice.mjs",
     "test:notify": "node scripts/check-notify.mjs",
     "manifest:doc": "node scripts/build-manifest.mjs",
-    "test:manifest": "node scripts/check-manifest.mjs"
+    "test:manifest": "node scripts/check-manifest.mjs",
+    "test:proxy": "node scripts/check-proxy.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.460.0",

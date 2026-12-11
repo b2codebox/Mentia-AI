@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AudioLines, Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
 import { ACCOUNT } from '../config';
 import { useStore, type SettingsTab } from '../store';
-import { AI_PRESETS, aiReady, streamChat } from '../lib/qwen';
+import { AI_PRESETS, aiReady, isProxyConfig, streamChat } from '../lib/qwen';
 import { voiceReady } from '../lib/elevenlabs';
 import { cx } from '../lib/utils';
 import { Modal } from './Modal';
@@ -155,11 +155,17 @@ function AIPanel() {
           <label htmlFor="ai-key" className="text-[15px] font-medium">
             API key
           </label>
+          {isProxyConfig(ai) && (
+            <p className="mt-1 text-[14px] text-muted" role="status">
+              Live model is served by this deployment. No key is stored in your browser — type a key only to use a
+              different endpoint instead.
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
             <input
               id="ai-key"
               type={showKey ? 'text' : 'password'}
-              value={ai.apiKey}
+              value={isProxyConfig(ai) ? '' : ai.apiKey}
               onChange={(e) => setAi({ apiKey: e.target.value, enabled: true })}
               placeholder="sk-…"
               spellCheck={false}
@@ -190,7 +196,7 @@ function AIPanel() {
                 </button>
               ))}
             </div>
-            {ai.apiKey && (
+            {ai.apiKey && !isProxyConfig(ai) && (
               <button
                 type="button"
                 className="pill-btn py-1 text-[13px]"
@@ -204,10 +210,12 @@ function AIPanel() {
             )}
           </div>
           <p className="mt-2 text-[14px] text-muted">
-            {ai.remember
-              ? 'Saved in this browser so a reload keeps the live model. “Delete everything” wipes it.'
-              : 'Held in memory for this tab only and forgotten when it closes — the right choice for a demo on a shared computer.'}{' '}
-            Either way it is sent only to the endpoint above.
+            {isProxyConfig(ai)
+              ? 'Replies go through this site’s server, which holds the key. Nothing to type or clear here.'
+              : ai.remember
+                ? 'Saved in this browser so a reload keeps the live model. “Delete everything” wipes it.'
+                : 'Held in memory for this tab only and forgotten when it closes — the right choice for a demo on a shared computer.'}{' '}
+            {!isProxyConfig(ai) && 'Either way it is sent only to the endpoint above.'}
           </p>
         </div>
 

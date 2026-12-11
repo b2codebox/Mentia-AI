@@ -97,6 +97,31 @@ export function envAIConfig(): AIConfig {
   };
 }
 
+/**
+ * Serverless-proxy mode (Vercel): when the deployment provides
+ * `/api/chat` (see api/chat.ts), the browser sends NO key at all — the
+ * server holds AI_API_KEY. The config detects this by a sentinel stored in
+ * the `apiKey` field: PROXY_API_KEY. It is never a real credential and must
+ * never be persisted to storage (the store strips it before saving).
+ * Turns live mode on without any VITE_ build-time key.
+ */
+export const PROXY_API_KEY = '__mentia_proxy__';
+
+export function proxyAIConfig(): AIConfig | null {
+  const env = (import.meta as ImportMeta & { env?: ImportMetaEnv }).env;
+  if (env?.VITE_MENTIA_PROXY_CHAT?.trim() !== '1') return null;
+  return {
+    enabled: true,
+    baseUrl: '/api',
+    model: 'proxy',
+    apiKey: PROXY_API_KEY,
+    remember: false,
+    reasoning: false,
+  };
+}
+
+export const isProxyConfig = (c: AIConfig) => c.apiKey === PROXY_API_KEY;
+
 /** The key is only used when all three fields are present and the toggle is on. */
 export const aiReady = (c: AIConfig) => c.enabled && !!c.apiKey.trim() && !!c.baseUrl.trim() && !!c.model.trim();
 
@@ -210,7 +235,10 @@ export async function streamChat(
   signal: AbortSignal,
   options: { think?: boolean } = {},
 ): Promise<string> {
-  const url = config.baseUrl.replace(/\/+$/, '') + '/chat/completions';
+  const proxy = isProxyConfig(config);
+  // Proxy mode posts to the serverless route directly; direct mode appends
+  // /chat/completions to the provider base URL (OpenAI-compatible shape).
+  const url = proxy ? '/api/chat' : config.baseUrl.replace(/\/+$/, '') + '/chat/completions';
   let res: Response;
   try {
     res = await fetch(url, {
@@ -218,9 +246,14 @@ export async function streamChat(
       signal,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey.trim()}`,
+        // Proxy mode: the server route holds the real key; send none.
+        ...(proxy ? {} : { Authorization: `Bearer ${config.apiKey.trim()}` }),
       },
-      body: JSON.stringify(buildRequestBody(config, messages, options)),
+      body: JSON.stringify(
+        proxy
+          ? { messages, think: !!options.think }
+          : buildRequestBody(config, messages, options),
+      ),
     });
   } catch (err) {
     if (signal.aborted) throw err;
