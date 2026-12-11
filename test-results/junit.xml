@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites><testsuite name="proxy" tests="15" failures="0">
+    <testcase classname="proxy" name="no env -> both proxies null (demo mode)"/>
+    <testcase classname="proxy" name="env trimmed, defaults applied"/>
+    <testcase classname="proxy" name="chat answers 503 without a server key"/>
+    <testcase classname="proxy" name="chat streams provider SSE through at 200"/>
+    <testcase classname="proxy" name="chat upstream uses the SERVER key"/>
+    <testcase classname="proxy" name="no sentinel/browser key in upstream body"/>
+    <testcase classname="proxy" name="chat rejects malformed messages (400)"/>
+    <testcase classname="proxy" name="chat rejects non-POST (405)"/>
+    <testcase classname="proxy" name="voice answers 503 without a server key"/>
+    <testcase classname="proxy" name="voice lists voices"/>
+    <testcase classname="proxy" name="voice upstream carries server xi-api-key"/>
+    <testcase classname="proxy" name="voice transcribes"/>
+    <testcase classname="proxy" name="voice synthesizes with auto-picked voice"/>
+    <testcase classname="proxy" name="voice mints realtime token"/>
+    <testcase classname="proxy" name="voice rejects unknown action (400)"/>
+</testsuite></testsuites>
