@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { cx, onMenuKeyDown, useDismiss } from '../lib/utils';
+import { useExit } from '../lib/useExit';
 
 type Placement = 'bottom-start' | 'bottom-end' | 'top-start' | 'right-start' | 'bottom-center';
 
@@ -19,16 +20,20 @@ export function Popover({ open, onClose, anchorRef, placement = 'bottom-start', 
   const panelRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: 'hidden' });
 
+  // Exit is shorter than entrance (100ms out vs 150ms in). We stay mounted
+  // through the exit, then tell the parent to actually close.
+  const { mounted, exiting, requestClose } = useExit(open, onClose, 100);
+
   const close = () => {
     const inside = panelRef.current?.contains(document.activeElement);
-    onClose();
+    requestClose();
     if (inside) anchorRef.current?.focus();
   };
 
-  useDismiss(open, close, [panelRef, anchorRef]);
+  useDismiss(mounted, close, [panelRef, anchorRef]);
 
   useLayoutEffect(() => {
-    if (!open || !anchorRef.current) return;
+    if (!mounted || !anchorRef.current) return;
     const r = anchorRef.current.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -53,13 +58,13 @@ export function Popover({ open, onClose, anchorRef, placement = 'bottom-start', 
         break;
     }
     setStyle(s);
-  }, [open, placement, anchorRef]);
+  }, [mounted, placement, anchorRef]);
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!open) return;
+    if (!mounted || exiting) return;
     const first = panelRef.current?.querySelector<HTMLElement>(
       '[role="menuitem"]:not([disabled]),[role="menuitemradio"]:not([aria-disabled="true"])',
     );
@@ -67,19 +72,27 @@ export function Popover({ open, onClose, anchorRef, placement = 'bottom-start', 
     const onResize = () => onCloseRef.current();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [open]);
+  }, [mounted, exiting]);
 
-  if (!open) return null;
+  if (!mounted) return null;
+  const origin =
+    placement === 'bottom-end'
+      ? 'top right'
+      : placement === 'right-start'
+        ? 'left center'
+        : placement === 'top-start'
+          ? 'bottom left'
+          : 'top left';
   return createPortal(
     <div
       ref={panelRef}
       role="menu"
       aria-label={label}
-      style={{ position: 'fixed', maxWidth: 'calc(100vw - 16px)', ...style }}
-      className={cx('menu', className)}
+      style={{ position: 'fixed', maxWidth: 'calc(100vw - 16px)', transformOrigin: origin, ...style }}
+      className={cx('menu', exiting && 'menu-exit', className)}
       onKeyDown={(e) => {
         onMenuKeyDown(e);
-        if (e.key === 'Tab') onClose();
+        if (e.key === 'Tab') close();
       }}
     >
       {children}

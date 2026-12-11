@@ -3,6 +3,7 @@ import { BreathingCard } from './BreathingCard';
 import { MoodChart } from './MoodChart';
 import { MoodCheckin } from './MoodCheckin';
 import { WeeklyReview } from './WeeklyReview';
+import { Reveal } from '../lib/Reveal';
 import { useStore } from '../store';
 import { describeDue, nextDaily } from '../lib/schedule';
 
@@ -28,13 +29,21 @@ export function CheckinView() {
         </div>
 
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          <MoodCheckin />
-          <MoodChart />
+          <Reveal>
+            <MoodCheckin />
+          </Reveal>
+          <Reveal delay={50}>
+            <MoodChart />
+          </Reveal>
           <div className="lg:col-span-2">
-            <WeeklyReview />
+            <Reveal delay={100}>
+              <WeeklyReview />
+            </Reveal>
           </div>
           <div className="lg:col-span-2">
-            <BreathingCard />
+            <Reveal delay={150}>
+              <BreathingCard />
+            </Reveal>
           </div>
         </div>
       </div>

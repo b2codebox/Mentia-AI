@@ -2,17 +2,20 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { DEFAULT_MODEL, isKnownModel, isMentiaModel, STREAM_WORD_MS, THINK_MS, type ModelId } from './config';
 import { genericReply, mentiaReply, type CannedReply, type PriorReply } from './data/responses';
 import { DEFAULT_AI, aiReady, buildMessages, envAIConfig, streamChat, usesReasoning, type HistoryMessage } from './lib/qwen';
+import { DEFAULT_VOICE, envVoiceConfig } from './lib/elevenlabs';
 import { SEED_CHATS } from './data/seedChats';
 import type { HandoffPayload } from './data/followUps';
 import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
-import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
+import { pruneChats, titleFrom, todayISO, uid } from './lib/utils';
+import { playUiSound, setUiSoundEnabled } from './lib/uiSound';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
+import { spokenMessages, type SpokenTurn } from './lib/spoken';
 
-export type SettingsTab = 'general' | 'personalization' | 'ai' | 'data';
+export type SettingsTab = 'general' | 'personalization' | 'ai' | 'voice' | 'data';
 
 interface Toast {
   id: number;
@@ -38,8 +41,6 @@ interface Store {
   toast: Toast | null;
   settingsTab: SettingsTab | null;
   demoOpen: boolean;
-  /** The "Talk to a person" dialog: choose, consent, prototype room. */
-  personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
   sidebarCollapsed: boolean;
   drawerOpen: boolean;
@@ -51,6 +52,8 @@ interface Store {
   newChat: () => void;
   openChat: (id: string) => void;
   send: (text: string, attachments?: Attachment[]) => void;
+  /** Write a finished agent call into the chat. */
+  saveCall: (turns: SpokenTurn[]) => void;
   /** Open a chat in which the assistant asks the first question (invitation cards). */
   askFirst: (title: string, question: string) => void;
   stop: () => void;
@@ -77,8 +80,6 @@ interface Store {
   openSettings: (tab?: SettingsTab | null) => void;
   setDemoOpen: (open: boolean) => void;
   setVoiceOpen: (v: 'voice' | 'dictate' | null) => void;
-  openPerson: () => void;
-  closePerson: () => void;
   setSidebarCollapsed: (v: boolean) => void;
   setDrawerOpen: (v: boolean) => void;
   consumeDictation: () => string | null;
@@ -100,10 +101,12 @@ export const SEED_VERSION = 2;
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
+  uiSound: false,
   language: 'English',
   customInstructions: '',
   aboutYou: '',
   ai: DEFAULT_AI,
+  voice: DEFAULT_VOICE,
   schedule: DEFAULT_SCHEDULE,
   reminders: DEFAULT_REMINDERS,
 };
@@ -120,7 +123,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return pruneChats(merged);
   });
 
-  useEffect(() => save('seedVersion', SEED_VERSION), []);
+  useEffect(() => { save('seedVersion', SEED_VERSION); } , []);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [mode, setModeState] = useState<Mode>(() => load('mode', 'chat'));
   const [model, setModel] = useState<ModelId>(() => {
@@ -147,10 +150,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     // `reminders` is newer still: an older blob has no opt-in at all, which
     // must read as "not opted in", never as a half-filled consent.
     const reminders = { ...DEFAULT_REMINDERS, ...(saved.reminders ?? {}) };
+    const rememberedVoice = load<string>('voiceKey', '');
+    const seededVoice = envVoiceConfig();
     return {
       ...DEFAULT_SETTINGS,
       ...saved,
       schedule,
+      voice: {
+        ...DEFAULT_VOICE,
+        ...(saved.voice ?? {}),
+        ...seededVoice,
+        apiKey: rememberedVoice || loadSession('voiceKey') || seededVoice.apiKey || '',
+        remember: !!rememberedVoice && !loadSession('voiceKey'),
+      },
       reminders,
       ai: {
         ...ai,
@@ -169,7 +181,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
-  const [personOpen, setPersonOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState<'voice' | 'dictate' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => load('sidebarCollapsed', false));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -187,30 +198,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const toastTimer = useRef<number | null>(null);
 
   // ---- persistence -------------------------------------------------------
-  useEffect(() => save('chats', pruneChats(chats.filter((c) => !c.temporary))), [chats]);
+  useEffect(() => { if (!save('chats', pruneChats(chats.filter((c) => !c.temporary)))) showToast('Could not save on this device — changes last for this session only'); }, [chats]); // optimistic: UI already updated
   useEffect(() => {
-    // The key never goes into the settings blob. It lives either in
+    // Keys never go into the settings blob. Each lives either in
     // localStorage (opted in with "remember") or sessionStorage (tab only).
-    save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' } });
-    const key = settings.ai.apiKey;
-    if (settings.ai.remember && key) {
-      save('aiKey', key);
-      removeSession('aiKey');
-    } else {
-      saveSession('aiKey', key);
-      remove('aiKey');
-    }
+    save('settings', { ...settings, ai: { ...settings.ai, apiKey: '' }, voice: { ...settings.voice, apiKey: '' } });
+    const keep = (name: string, key: string, remember: boolean) => {
+      if (remember && key) {
+        save(name, key);
+        removeSession(name);
+      } else {
+        saveSession(name, key);
+        remove(name);
+      }
+    };
+    keep('aiKey', settings.ai.apiKey, settings.ai.remember);
+    keep('voiceKey', settings.voice.apiKey, settings.voice.remember);
   }, [settings]);
-  useEffect(() => save('moods', moods), [moods]);
-  useEffect(() => save('reviews', reviews), [reviews]);
-  useEffect(() => save('projects', projects), [projects]);
-  useEffect(() => save('mode', mode), [mode]);
-  useEffect(() => save('model', model), [model]);
-  useEffect(() => save('sidebarCollapsed', sidebarCollapsed), [sidebarCollapsed]);
+  useEffect(() => { if (!save('moods', moods)) showToast('Check-in could not be saved on this device'); }, [moods]);
+  useEffect(() => { save('reviews', reviews); } , [reviews]);
+  useEffect(() => { if (!save('projects', projects)) showToast('Project could not be saved on this device'); }, [projects]);
+  useEffect(() => { save('mode', mode); } , [mode]);
+  useEffect(() => { save('model', model); } , [model]);
+  useEffect(() => { save('sidebarCollapsed', sidebarCollapsed); } , [sidebarCollapsed]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', settings.theme === 'dark');
   }, [settings.theme]);
+
+  // Phase 7: keep the sound module's gate in sync with the setting (default off).
+  useEffect(() => { setUiSoundEnabled(settings.uiSound === true); }, [settings.uiSound]);
 
   useEffect(
     () => () => {
@@ -271,6 +288,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         clearTimer();
         patchMessage(chatId, msgId, { content: acc, widget: reply.widget });
         setStreamingId(null);
+        if (reply.widget !== 'crisis' && !reply.escalated) playUiSound('receive');
       } else {
         patchMessage(chatId, msgId, { content: acc });
       }
@@ -368,6 +386,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setThinking(false);
         setStreamingId(null);
         patchMessage(chat.id, msgId, { content: full, widget: reply.widget });
+        if (reply.widget !== 'crisis' && !reply.escalated) playUiSound('receive');
       })
       .catch((err: unknown) => {
         window.clearTimeout(stall);
@@ -440,10 +459,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setStreamingId(null);
       setThinking(false);
 
-      const chat = buildHandoffChat(
-        { opener, from, exchange },
-        { temporary, titleIndex: chats.filter((c) => c.mode === 'mentia').length },
-      );
+      const chat = buildHandoffChat({ opener, from, exchange }, { temporary });
       setChats((cs) => [chat, ...cs]);
       setActiveChatId(chat.id);
       setModeState('mentia');
@@ -453,7 +469,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDictation(opener);
       showToast('Opened in Mentia AI with your conversation — nothing is sent until you press send');
     },
-    [chats, setDictation, showToast, temporary],
+    [setDictation, showToast, temporary],
   );
 
   const openChat = (id: string) => {
@@ -473,14 +489,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const trimmed = text.trim();
     if (!trimmed && attachments.length === 0) return;
     if (streamingId) return;
+    playUiSound('send');
     const userMsg: Message = { id: uid(), role: 'user', content: trimmed, attachments: attachments.length ? attachments : undefined };
     let chat = view === 'chat' ? activeChat : null;
     if (!chat) {
       chat = {
         id: uid(),
-        // Mentia chats get a discreet title: the sidebar is on screen, and a
-        // title built from the first message can expose a crisis disclosure.
-        title: chatTitle(mode, trimmed || attachments[0]?.name || 'New chat', chats.filter((c) => c.mode === 'mentia').length),
+        title: titleFrom(trimmed || attachments[0]?.name || 'New chat'),
         mode,
         model,
         messages: [userMsg],
@@ -502,6 +517,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  /** Nothing is generated here: the agent already answered out loud. */
+  const saveCall = (turns: SpokenTurn[]) => {
+    const current = view === 'chat' ? activeChat : null;
+    const messages = spokenMessages(turns, current?.messages ?? []);
+    if (!messages.length) return;
+    if (current) {
+      patchChat(current.id, (c) => ({ ...c, messages: [...c.messages, ...messages], updatedAt: Date.now() }));
+      return;
+    }
+    const created: Chat = {
+      id: uid(),
+      title: titleFrom(messages[0].content),
+      mode: 'mentia',
+      model: 'mentia-1',
+      messages,
+      updatedAt: Date.now(),
+      temporary: temporary || undefined,
+    };
+    setChats((cs) => [created, ...cs]);
+    setActiveChatId(created.id);
+    setModeState('mentia');
+    setModel('mentia-1');
+    setViewState('chat');
+  };
+
   /**
    * Opens a chat where the assistant speaks first, asking what the person wants.
    *
@@ -518,7 +558,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const chat: Chat = {
       id: uid(),
-      title: chatTitle(mode, title, chats.filter((c) => c.mode === 'mentia').length),
+      title,
       mode,
       model,
       messages: [{ id: uid(), role: 'assistant', content: question, invitation: true }],
@@ -722,7 +762,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast,
     settingsTab,
     demoOpen,
-    personOpen,
     voiceOpen,
     sidebarCollapsed,
     drawerOpen,
@@ -733,6 +772,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     newChat,
     openChat,
     send,
+    saveCall,
     askFirst,
     stop,
     regenerate,
@@ -755,8 +795,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openSettings,
     setDemoOpen,
     setVoiceOpen,
-    openPerson: () => setPersonOpen(true),
-    closePerson: () => setPersonOpen(false),
     setSidebarCollapsed,
     setDrawerOpen,
     consumeDictation,

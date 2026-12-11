@@ -1,15 +1,19 @@
 import { useState } from 'react';
-import { Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
+import { AudioLines, Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
 import { ACCOUNT } from '../config';
 import { useStore, type SettingsTab } from '../store';
 import { AI_PRESETS, aiReady, streamChat } from '../lib/qwen';
+import { voiceReady } from '../lib/elevenlabs';
 import { cx } from '../lib/utils';
 import { Modal } from './Modal';
+import { Switch } from './Switch';
+import { VoicePanel } from './VoiceSettings';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Cog }> = [
   { id: 'general', label: 'General', icon: Cog },
   { id: 'personalization', label: 'Personalization', icon: SlidersHorizontal },
   { id: 'ai', label: 'AI backend', icon: PlugZap },
+  { id: 'voice', label: 'Voice', icon: AudioLines },
   { id: 'data', label: 'Data controls', icon: Database },
 ];
 
@@ -76,24 +80,7 @@ function AIPanel() {
             : 'Off — canned demo replies'
         }
       >
-        <button
-          type="button"
-          role="switch"
-          aria-checked={ai.enabled}
-          aria-label="Use a live model"
-          onClick={() => setAi({ enabled: !ai.enabled })}
-          className={cx(
-            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors',
-            ai.enabled ? 'bg-brand' : 'bg-track',
-          )}
-        >
-          <span
-            className={cx(
-              'inline-block h-5 w-5 rounded-full bg-white shadow-card transition-transform',
-              ai.enabled ? 'translate-x-6' : 'translate-x-1',
-            )}
-          />
-        </button>
+        <Switch size="md" tone="brand" on={ai.enabled} onChange={(enabled) => setAi({ enabled })} label="Use a live model" />
       </Row>
 
       <div className="space-y-4 py-4">
@@ -145,7 +132,7 @@ function AIPanel() {
             list="ai-model-options"
             spellCheck={false}
             autoComplete="off"
-            className="mt-2 w-full rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-[14px] outline-none focus:border-brand"
+            className="mt-2 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-[14px] outline-none focus:border-brand"
           />
           <datalist id="ai-model-options">
             <option value="gemini-3.5-flash-lite" />
@@ -235,23 +222,7 @@ function AIPanel() {
                 request.
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={ai.reasoning}
-              aria-label="Send reasoning parameter when Think is on"
-              onClick={() => setAi({ reasoning: !ai.reasoning })}
-              className={cx(
-                'relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors',
-                ai.reasoning ? 'border-transparent bg-ink' : 'border-line bg-hover',
-              )}
-            >
-              <span
-                aria-hidden
-                className={cx('inline-block h-4.5 w-4.5 rounded-full bg-surface shadow-sm transition-transform', ai.reasoning ? 'translate-x-[22px]' : 'translate-x-[3px]')}
-                style={{ height: 18, width: 18 }}
-              />
-            </button>
+            <Switch on={ai.reasoning} onChange={(reasoning) => setAi({ reasoning })} label="Send reasoning parameter when Think is on" />
           </div>
           {ai.reasoning && (
             <p className="mt-2 text-[13px] text-muted">
@@ -285,7 +256,7 @@ function AIPanel() {
             </p>
           )}
           {test.state === 'fail' && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-red-700 dark:bg-red-950 dark:text-red-300">
+            <p className="rounded-xl bg-danger/10 px-3 py-2 text-danger">
               {test.detail}
             </p>
           )}
@@ -299,6 +270,8 @@ function AIPanel() {
 function DataPanel() {
   const { chats, moods, settings, clearChats, deleteEverything, temporary } = useStore();
   const live = aiReady(settings.ai);
+  const agentNote = settings.voice.agentId.trim() ? ' ElevenLabs keeps its own record of each voice call.' : '';
+  const voiceNote = voiceReady(settings.voice) ? ' In voice mode, your speech and the spoken replies also go to ElevenLabs.' + agentNote : '';
   const [confirmChats, setConfirmChats] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);
   const savedChats = chats.filter((c) => !c.temporary).length;
@@ -308,13 +281,13 @@ function DataPanel() {
       name: 'Temporary',
       on: temporary,
       body: 'Not stored at all: no history, not in Recent chats, gone when the tab closes.',
-      note: live ? 'Your messages still go to the model you configured.' : 'Nothing leaves this device.',
+      note: (live ? 'Your messages still go to the model you configured.' : voiceNote ? 'Typed messages stay on this device.' : 'Nothing leaves this device.') + voiceNote,
     },
     {
       name: 'On this device',
       on: !temporary,
       body: 'Chats and check-ins stay in this browser. Newest 50 chats, 30 days, then dropped.',
-      note: live ? 'Each message is also sent to the model you configured.' : 'Nothing is sent to a server.',
+      note: (live ? 'Each message is also sent to the model you configured.' : voiceNote ? 'Typed messages are not sent to a server.' : 'Nothing is sent to a server.') + voiceNote,
     },
     {
       name: 'Hosted account',
@@ -334,17 +307,13 @@ function DataPanel() {
             <li
               key={m.name}
               className={cx(
-                'rounded-xl border px-3 py-2.5',
-                m.on ? 'border-chart-green/60 bg-chart-green/10' : 'border-line',
+                'rounded-xl border px-3 py-2',
+                m.on ? 'border-brand/50 bg-brand/10' : 'border-line',
               )}
             >
               <div className="flex flex-wrap items-center gap-x-2">
                 <span className="text-[15px] font-medium">{m.name}</span>
-                {m.on ? (
-                  <span className="rounded-full bg-chart-green/25 px-2 py-0.5 text-[12px] font-medium">In use</span>
-                ) : (
-                  <span className="rounded-full bg-track px-2 py-0.5 text-[12px] text-muted">Inactive</span>
-                )}
+                {m.on && <span className="text-[13px] font-medium text-brand-ink">Current</span>}
               </div>
               <p className="mt-1 text-[14px] text-muted">{m.body}</p>
               <p className="text-[14px] text-muted">{m.note}</p>
@@ -367,7 +336,7 @@ function DataPanel() {
             </button>
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-[15px] font-medium text-white hover:bg-red-700"
+              className="inline-flex items-center gap-2 rounded-full bg-danger px-4 py-2 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               onClick={() => {
                 clearChats();
                 setConfirmChats(false);
@@ -379,7 +348,7 @@ function DataPanel() {
         ) : (
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-full border border-red-300 px-4 py-2 text-[15px] font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+            className="inline-flex items-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-[15px] font-medium text-danger transition-colors hover:bg-danger/10"
             onClick={() => setConfirmChats(true)}
           >
             <Trash2 size={16} aria-hidden /> Clear history
@@ -387,7 +356,7 @@ function DataPanel() {
         )}
       </Row>
 
-      <Row label="Delete everything" hint="Chats, check-ins, projects, settings and the session API key. No undo.">
+      <Row label="Delete everything" hint="Chats, check-ins, projects, settings and API keys. No undo.">
         {confirmAll ? (
           <div className="flex flex-wrap items-center gap-2" role="alertdialog" aria-label="Confirm deleting all local data">
             <span className="text-[15px]">Delete all local data?</span>
@@ -396,7 +365,7 @@ function DataPanel() {
             </button>
             <button
               type="button"
-              className="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-[15px] font-medium text-white hover:bg-red-700"
+              className="inline-flex items-center gap-2 rounded-full bg-danger px-4 py-2 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               onClick={() => {
                 deleteEverything();
                 setConfirmAll(false);
@@ -408,7 +377,7 @@ function DataPanel() {
         ) : (
           <button
             type="button"
-            className="inline-flex items-center gap-2 rounded-full border border-red-300 px-4 py-2 text-[15px] font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+            className="inline-flex items-center gap-2 rounded-full border border-danger/40 px-4 py-2 text-[15px] font-medium text-danger transition-colors hover:bg-danger/10"
             onClick={() => setConfirmAll(true)}
           >
             <Trash2 size={16} aria-hidden /> Delete everything
@@ -419,9 +388,12 @@ function DataPanel() {
       <Row
         label="Where is my data?"
         hint={
-          live
+          (live
             ? 'Chats, check-ins and settings live in this browser only. Because the live model is on, the messages you send also go to the endpoint you configured, under its own retention terms.'
-            : 'Chats, check-ins and settings live in this browser only (localStorage). Nothing is sent to a server, and no account exists to tie them to.'
+            : voiceNote
+              ? 'Chats, check-ins and settings are saved in this browser only (localStorage). Typed messages are not sent to a server.'
+              : 'Chats, check-ins and settings live in this browser only (localStorage). Nothing is sent to a server, and no account exists to tie them to.') +
+          voiceNote
         }
       >
         <span />
@@ -487,6 +459,15 @@ export function SettingsModal() {
                   ))}
                 </select>
               </Row>
+              <Row label="Interface sounds" hint="Off by default. Quiet blips for sending, receiving and switching — no sound on support or error messages.">
+                <Switch
+                  size="md"
+                  tone="brand"
+                  on={settings.uiSound === true}
+                  onChange={(on) => updateSettings({ uiSound: on })}
+                  label="Interface sounds"
+                />
+              </Row>
               <Row label="Signed in as" hint={`${ACCOUNT.email} · ${ACCOUNT.plan} plan`}>
                 <span className="text-[16px] font-medium">{ACCOUNT.name}</span>
               </Row>
@@ -538,6 +519,8 @@ export function SettingsModal() {
           )}
 
           {tab === 'ai' && <AIPanel />}
+
+          {tab === 'voice' && <VoicePanel />}
 
           {tab === 'data' && <DataPanel />}
         </div>

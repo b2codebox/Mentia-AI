@@ -13,33 +13,29 @@ export function TopBar() {
   return (
     <>
       {/* desktop / tablet */}
-      <header className="relative hidden h-[72px] shrink-0 items-center justify-between px-3 md:flex">
-        <div className="flex min-w-0 items-center gap-1">
+      <header className="hidden h-[68px] shrink-0 items-center justify-between gap-3 px-4 md:flex">
+        <div className="flex items-center gap-2">
           <button type="button" className="icon-btn lg:hidden" onClick={() => setDrawerOpen(true)} aria-label="Open sidebar">
             <Menu size={20} aria-hidden />
           </button>
-          <ModelPicker />
-        </div>
-
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <ModeTabs />
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <ModelPicker />
           <button
             type="button"
             onClick={() => openSettings('ai')}
             aria-label={live ? `Live replies from ${settings.ai.model}` : 'Demo replies, no live model connected'}
             title={live ? 'Live model connected' : 'Canned demo replies'}
             className={cx(
-              'hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[13px] font-medium sm:inline-flex',
+              'hidden h-8 w-8 items-center justify-center rounded-full border sm:inline-flex',
               live
-                ? 'border-chart-green/60 bg-chart-green/15 text-ink'
+                ? 'border-brand/50 bg-brand/10 text-brand-ink'
                 : 'border-line text-muted hover:bg-hover hover:text-ink',
             )}
           >
-            <Zap size={14} aria-hidden className={live ? 'text-chart-green' : undefined} />
-            {live ? 'Live' : 'Demo'}
+            <Zap size={15} aria-hidden />
           </button>
           {canShare && (
             <button
@@ -56,10 +52,8 @@ export function TopBar() {
         </div>
       </header>
 
-      {/* mobile: segmented tabs at the top, as on the phone in the design.
-          Opaque on purpose: the tabs are the top edge of the screen, and message
-          text must never read through the gutter around them. */}
-      <header className="relative z-10 flex shrink-0 items-center gap-1.5 bg-canvas px-3 pb-2 pt-[max(12px,env(safe-area-inset-top))] md:hidden">
+      {/* mobile: segmented tabs at the top, as on the phone in the design */}
+      <header className="flex shrink-0 items-center gap-1.5 px-3 pb-2 safe-pt md:hidden">
         <button type="button" className="icon-btn -ml-1 h-11 w-9" onClick={() => setDrawerOpen(true)} aria-label="Open sidebar">
           <Menu size={21} aria-hidden />
         </button>

@@ -24,6 +24,7 @@ import { copyText, cx } from '../lib/utils';
 import { dailyIsDue } from '../lib/schedule';
 import type { Chat, View } from '../types';
 import { Popover } from './Popover';
+import { staggerDelay } from '../lib/useExit';
 import { MentiaIcon, ScheduledIcon } from './MentiaIcon';
 
 /** The whole product surface: conversations, the check-in, and its schedule. */
@@ -44,7 +45,7 @@ export function Avatar({ size = 28 }: { size?: number }) {
   );
 }
 
-function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
+function RecentRow({ chat, active, index = 0 }: { chat: Chat; active: boolean; index?: number }) {
   const { openChat, renameChat, archiveChat, deleteChat, showToast } = useStore();
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -76,18 +77,18 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
             }
           }}
           aria-label="Rename chat"
-          className="w-full rounded-[10px] border border-brand bg-surface px-3 py-2 text-[16px] outline-none"
+          className="w-full rounded-xl border border-brand bg-surface px-3 py-2 text-[16px] outline-none"
         />
       </form>
     );
   }
 
   return (
-    <div className={cx('group relative flex items-center rounded-[10px]', active ? 'bg-active' : 'hover:bg-hover')}>
+    <div className={cx('stagger-row group relative flex items-center rounded-xl', active ? 'bg-active' : 'hover:bg-hover')} style={{ animationDelay: staggerDelay(index) }}>
       <button
         type="button"
         onClick={() => openChat(chat.id)}
-        className="min-w-0 flex-1 truncate rounded-[10px] px-3 py-2 text-left text-[16px] leading-6"
+        className="min-w-0 flex-1 truncate rounded-xl px-3 py-2 text-left text-[15px] leading-6"
         aria-current={active ? 'page' : undefined}
       >
         {chat.title}
@@ -100,7 +101,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
         aria-haspopup="menu"
         aria-expanded={menu}
         className={cx(
-          'mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-active hover:text-ink',
+          'mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-active hover:text-ink',
           active || menu ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
         )}
       >
@@ -141,7 +142,7 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
         </button>
         <button
           role="menuitem"
-          className="menu-item text-red-600 dark:text-red-400"
+          className="menu-item text-danger"
           onClick={() => {
             setMenu(false);
             deleteChat(chat.id);
@@ -167,7 +168,7 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account: ${ACCOUNT.name}, ${ACCOUNT.plan} plan`}
-        className={cx('flex w-full items-center gap-3 rounded-[10px] text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
+        className={cx('flex w-full items-center gap-3 rounded-xl text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
       >
         <Avatar size={collapsed ? 32 : 30} />
         {!collapsed && (
@@ -223,7 +224,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
 
   if (collapsed) {
     return (
-      <nav aria-label="Sidebar" className="flex h-full w-rail flex-col items-center gap-1 border-r border-line bg-sidebar py-3">
+      <nav aria-label="Sidebar" className="rail flex h-full w-rail flex-col items-center gap-1 bg-sidebar py-3">
         <button type="button" className="icon-btn" onClick={() => setSidebarCollapsed(false)} aria-label="Expand sidebar">
           <PanelLeft size={20} aria-hidden />
         </button>
@@ -261,10 +262,10 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
   }
 
   return (
-    <nav aria-label="Sidebar" className={cx('flex h-full flex-col bg-sidebar', inDrawer ? 'w-[min(300px,86vw)]' : 'w-sidebar border-r border-line')}>
+    <nav aria-label="Sidebar" className={cx('rail flex h-full flex-col bg-sidebar', inDrawer ? 'w-[min(300px,86vw)]' : 'w-sidebar')}>
       {/* header */}
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <span className="text-[19px] font-semibold tracking-tight">{BRAND_WORDMARK}</span>
+        <span className="px-1 font-display text-[26px] leading-8">{BRAND_WORDMARK}</span>
         <div className="flex items-center">
           <button type="button" className="icon-btn" onClick={() => setSearching((v) => !v)} aria-label="Search chats" aria-expanded={searching}>
             <Search size={20} aria-hidden />
@@ -283,7 +284,7 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
 
       {searching && (
         <div className="px-3 pb-2">
-          <div className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-3">
+          <div className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3">
             <Search size={18} className="text-subtle" aria-hidden />
             <input
               autoFocus
@@ -304,8 +305,12 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
       )}
 
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        <button type="button" onClick={newChat} className={cx('nav-row', onEmptyChat && 'bg-active')}>
-          <SquarePen size={19} aria-hidden /> New chat
+        <button
+          type="button"
+          onClick={newChat}
+          className="mx-1 mb-3 mt-1 flex w-[calc(100%-8px)] items-center justify-center gap-2 rounded-2xl bg-brand px-3 py-2.5 text-[15px] font-semibold text-shell transition-opacity hover:opacity-90"
+        >
+          <SquarePen size={18} aria-hidden /> New chat
         </button>
         {NAV.map(({ view: v, label, icon: Icon }) => (
           <button
@@ -330,26 +335,26 @@ export function Sidebar({ inDrawer = false }: SidebarProps) {
         ))}
 
         <div className="mt-6 flex items-center justify-between px-3 pb-1">
-          <h3 className="text-[15px] text-muted">Projects</h3>
-          <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
+          <h3 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Projects</h3>
+          <button type="button" onClick={addProject} className="inline-flex items-center gap-1 rounded-xl px-1.5 py-0.5 text-[14px] text-muted hover:bg-hover hover:text-ink">
             <Plus size={15} aria-hidden /> New project
           </button>
         </div>
         {projects.length === 0 ? (
           <p className="px-3 py-1.5 text-[15px] text-subtle">No projects</p>
         ) : (
-          projects.map((p) => (
-            <button key={p.id} type="button" className="nav-row" onClick={() => showToast(`${p.name}: projects are a placeholder in this demo`)}>
+          projects.map((p, i) => (
+            <button key={p.id} type="button" className="nav-row stagger-row" style={{ animationDelay: staggerDelay(i) }} onClick={() => showToast(`${p.name}: projects are a placeholder in this demo`)}>
               <Folder size={19} aria-hidden /> <span className="truncate">{p.name}</span>
             </button>
           ))
         )}
 
-        <h3 className="mt-6 px-3 pb-1 text-[15px] text-muted">Recent chats</h3>
+        <h3 className="mt-6 px-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.12em] text-subtle">Recent chats</h3>
         {recents.length === 0 ? (
           <p className="px-3 py-1.5 text-[15px] text-subtle">{query ? 'No matching chats' : 'No chats yet'}</p>
         ) : (
-          recents.map((c) => <RecentRow key={c.id} chat={c} active={c.id === activeChatId && view === 'chat'} />)
+          recents.map((c, i) => <RecentRow key={c.id} chat={c} index={i} active={c.id === activeChatId && view === 'chat'} />)
         )}
       </div>
 

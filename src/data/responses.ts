@@ -288,16 +288,26 @@ Is this happening at school, online, or both?`,
     variants: [
       `Thank you for telling me. That sounds unbearable, and you deserve real support right now — more than an app can give.
 
-If you might act on this, use the call button below. A person answers, not a machine.
+**Please do one of these now:**
+- If you might act on this, call your local emergency number (112 in the EU and UK, 911 in the US).
+- Tell an adult who is with you or can get to you — a parent, a teacher, a neighbour.
+- Stay where there are other people until you've spoken to someone.
 
-You are not in trouble for saying this, and you are not a burden. Is there someone you can message in the next five minutes?`,
+You are not in trouble for saying this, and you are not a burden. This is the one situation where I should hand over to a person immediately.
+
+Is there someone you can message in the next five minutes?`,
       `I'm really glad you said this out loud. What you're describing is too heavy to hold alone, and I don't want you to.
 
-Use the call button below if you are in danger. If you've already hurt yourself, get medical help today.
+**Right now:**
+- If you are in danger, contact emergency services (112 in the EU and UK, 911 in the US).
+- If you've already hurt yourself, get medical help today.
+- Tell one person nearby, even if it's just "I'm not okay".
 
-You don't need a speech. You need a human in the room. Who is the nearest adult you could speak to?`,
+You don't need a speech. You need a human in the room.
+
+Who is the nearest adult you could speak to?`,
     ],
-    fast: `I'm glad you told me. This needs a person, not an app. If you might act on this, use the call button below, or tell an adult who is with you right now.
+    fast: `I'm glad you told me. This needs a person, not an app. If you might act on this, contact your local emergency number (112 EU/UK, 911 US) or tell an adult who is with you right now.
 
 Is there someone you can message in the next five minutes?`,
   },
@@ -482,6 +492,20 @@ You don't have to dress it up for me. What happened today?`,
 What's the story behind it?`,
 ];
 
+/** A hello or a mic check gets a hello back, not support nobody asked for. */
+const SMALL_TALK_REPLIES = [
+  `Hi! Yes, I'm here. How's your day going?`,
+  `Hey, good to hear from you. What's up?`,
+  `I'm with you. How are you doing today?`,
+];
+const SMALL_TALK_PHRASES =
+  /\b(hi+|hello|hey|yo|there|mentia|good (morning|afternoon|evening)|(can|do) you hear me|are you there|is (this|it) (working|on)|testing|how are you( doing)?( today)?|whats up)\b/g;
+/** True only when the whole message is greeting or mic check, with nothing else in it. */
+const isSmallTalk = (text: string) => {
+  const t = text.toLowerCase().replace(/['’]/g, '');
+  return /[a-z]/.test(t) && !/[a-z0-9]/.test(t.replace(SMALL_TALK_PHRASES, ''));
+};
+
 /** Emotion label -> bank key, for carrying the thread across a short reply. */
 const EMOTION_TO_CATEGORY = Object.fromEntries(
   Object.entries(MOOD_BANK).map(([cat, entry]) => [entry.emotion, cat as MoodCategory]),
@@ -494,6 +518,11 @@ export function mentiaReply(
   const t = ` ${text.toLowerCase()} `;
   const analysis = analyse(t);
   let cat = FAMILY_TO_CATEGORY[analysis.family] ?? 'default';
+
+  if (cat === 'default' && !analysis.crisis && !opts.resume && isSmallTalk(text)) {
+    const variant = (opts.prior?.length ?? 0) % SMALL_TALK_REPLIES.length;
+    return { content: SMALL_TALK_REPLIES[variant], variant, emotion: { label: 'Reflective', intensity: 'low' } };
+  }
 
   // "it has been weeks now" has no keywords of its own. In a conversation that
   // is clearly about sadness, answering it from the neutral bank loses the

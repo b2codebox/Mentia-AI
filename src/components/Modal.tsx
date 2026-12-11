@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cx } from '../lib/utils';
+import { useExit } from '../lib/useExit';
 
 interface Props {
   open: boolean;
@@ -21,8 +22,10 @@ export function Modal({ open, onClose, title, hideTitle, className, children }: 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const { mounted, exiting } = useExit(open, onClose, 160);
+
   useEffect(() => {
-    if (!open) return;
+    if (!mounted || exiting) return;
     const previous = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
     const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
@@ -52,19 +55,20 @@ export function Modal({ open, onClose, title, hideTitle, className, children }: 
       document.removeEventListener('keydown', onKey, true);
       previous?.focus?.();
     };
-  }, [open]);
+  }, [mounted, exiting]);
 
-  if (!open) return null;
+  if (!mounted) return null;
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={onClose} aria-hidden />
+    <div className="sheet-safe fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4" >
+      <div className={cx("absolute inset-0 bg-black/40 animate-fade-in", exiting && "backdrop-exit")} onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className={cx(
-          'relative max-h-[92dvh] w-full overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop animate-fade-in sm:rounded-3xl',
+          'relative max-h-[92dvh] w-full overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop animate-modal-in sm:rounded-3xl',
+          exiting && 'modal-exit',
           className ?? 'sm:max-w-lg',
         )}
       >

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="qwen-client" tests="19" failures="0">
+<testsuite name="qwen-client" tests="40" failures="0">
   <testcase name="parses a content delta"></testcase>
   <testcase name="ignores the [DONE] sentinel"></testcase>
   <testcase name="ignores SSE comments"></testcase>
@@ -19,4 +19,25 @@
   <testcase name="system prompt comes first"></testcase>
   <testcase name="trims history to the last 8 turns"></testcase>
   <testcase name="keeps the most recent turn"></testcase>
+  <testcase name="default request is unchanged"></testcase>
+  <testcase name="default request sends no reasoning field"></testcase>
+  <testcase name="think alone does not send reasoning_effort"></testcase>
+  <testcase name="think alone keeps the token budget"></testcase>
+  <testcase name="no host is claimed to support reasoning without evidence"></testcase>
+  <testcase name="reasoning opt-in is honoured when think is on"></testcase>
+  <testcase name="reasoning opt-in raises the token budget"></testcase>
+  <testcase name="reasoning uses temperature 1, as reasoning models expect"></testcase>
+  <testcase name="reasoning is not sent when think is off"></testcase>
+  <testcase name="usesReasoning needs think on"></testcase>
+  <testcase name="usesReasoning is off by default"></testcase>
+  <testcase name="the body still streams"></testcase>
+  <testcase name="the body names the configured model"></testcase>
+  <testcase name="think off sends the base manifest"></testcase>
+  <testcase name="think on sends a superset of the manifest"></testcase>
+  <testcase name="think on adds deliberation, not replacement"></testcase>
+  <testcase name="chat keeps its guardrail in think mode"></testcase>
+  <testcase name="work keeps its guardrail in think mode"></testcase>
+  <testcase name="store passes think to the prompt"></testcase>
+  <testcase name="store passes think to the request"></testcase>
+  <testcase name="store extends the stall guard for reasoning"></testcase>
 </testsuite>

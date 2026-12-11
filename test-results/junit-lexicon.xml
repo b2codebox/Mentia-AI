@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="lexicon" tests="258" failures="0">
+<testsuite name="lexicon" tests="262" failures="0">
   <testcase name="strips punctuation"></testcase>
   <testcase name="normalises curly apostrophes"></testcase>
   <testcase name="keeps hyphenated parts"></testcase>
@@ -176,6 +176,10 @@
   <testcase name="anxious reply is not misread as sadness"></testcase>
   <testcase name="calm down is not sadness"></testcase>
   <testcase name="feel a bit down is still sadness"></testcase>
+  <testcase name="&quot;hear&quot; is not &quot;heartbroken&quot;"></testcase>
+  <testcase name="a mic check gets a hello back"></testcase>
+  <testcase name="a greeting with a feeling is still answered as the feeling"></testcase>
+  <testcase name="a greeting never hides a crisis"></testcase>
   <testcase name="stress handoff pill starts with an offer"></testcase>
   <testcase name="stress handoff opener is editable text, not sent"></testcase>
   <testcase name="stress handoff opener keeps the same feeling"></testcase>

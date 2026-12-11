@@ -269,10 +269,13 @@ export function stem(word: string): string {
   return w;
 }
 
+/** `a` is what was typed, `b` the vocabulary word. */
 const sameStem = (a: string, b: string) => {
   if (a === b) return true;
-  if (a.length >= 4 && b.length >= 4) return a.startsWith(b) || b.startsWith(a);
-  return false;
+  if (a.length < 4 || b.length < 4) return false;
+  // A typed word may extend a vocabulary word, but may only fall a little short
+  // of it: otherwise "hear" counts as "heartbroken".
+  return a.startsWith(b) || (b.startsWith(a) && b.length - a.length <= 4);
 };
 
 /** True when the model phrase appears as whole words in the normalised text. */

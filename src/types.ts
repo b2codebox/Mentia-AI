@@ -84,6 +84,17 @@ export interface AIConfig {
   reasoning: boolean;
 }
 
+export interface VoiceConfig {
+  enabled: boolean;
+  /** ElevenLabs key. Stored the same way as the model key, never in the settings blob. */
+  apiKey: string;
+  /** Blank = use the first suitable voice on the account. */
+  voiceId: string;
+  /** An ElevenLabs agent. When set, voice mode is a live call with it. */
+  agentId: string;
+  remember: boolean;
+}
+
 /**
  * When the app should prompt a check-in. Stored as local wall-clock time
  * ("HH:MM") because that is what the person picked; the next occurrence is
@@ -117,10 +128,14 @@ export interface EmailReminders {
 
 export interface Settings {
   theme: 'light' | 'dark';
+  /** Phase 7 interface sounds. Opt-in experiment, default OFF. Absent in older
+   *  saved blobs reads as off — never half-on. See src/lib/uiSound.ts. */
+  uiSound?: boolean;
   language: string;
   customInstructions: string;
   aboutYou: string;
   ai: AIConfig;
+  voice: VoiceConfig;
   schedule: CheckinSchedule;
   reminders: EmailReminders;
 }

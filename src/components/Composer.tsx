@@ -11,7 +11,7 @@ const SAMPLE_FILES: Array<Omit<Attachment, 'id'>> = [
   { name: 'reflection-journal.docx', kind: 'file' },
 ];
 
-export function Composer({ autoFocus = false, showTemporaryNote = false }: { autoFocus?: boolean; showTemporaryNote?: boolean }) {
+export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
   const {
     mode,
     send,
@@ -29,6 +29,8 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
   const [text, setText] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [plusOpen, setPlusOpen] = useState(false);
+  const [pulsing, setPulsing] = useState(false);
+  const pulseTimer = useRef<number | null>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
   const fileCount = useRef(0);
@@ -57,6 +59,9 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
   const submit = () => {
     if (busy || !hasContent) return;
     send(text, attachments);
+    setPulsing(true);
+    if (pulseTimer.current) window.clearTimeout(pulseTimer.current);
+    pulseTimer.current = window.setTimeout(() => setPulsing(false), 500);
     setText('');
     setAttachments([]);
   };
@@ -65,18 +70,12 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
 
   return (
     <div className="w-full">
-      {/* Moving the toggle into the menu removed its on-screen state. On a phone
-          the thread's small print is hidden, so say it here instead. The empty
-          state already has a banner, so this is only for an open thread. */}
-      {temporary && showTemporaryNote && (
-        <p className="mb-1.5 flex items-center justify-center gap-1.5 text-[13px] text-muted md:hidden">
-          <CircleDashed size={14} aria-hidden /> Temporary · this chat is not saved
-        </p>
-      )}
       <div
         className={cx(
-          'border border-line bg-surface shadow-composer transition-[border-radius]',
-          attachments.length ? 'rounded-[28px] pt-2' : 'rounded-[32px]',
+          'rounded-3xl border border-line bg-surface shadow-composer transition-colors focus-within:border-brand/60',
+          attachments.length > 0 && 'pt-3',
+          // Phase 3: a single confirmation ring at the point of sending.
+          pulsing && 'confirm-pulse',
         )}
       >
         {attachments.length > 0 && (
@@ -98,7 +97,27 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
           </ul>
         )}
 
-        <div className="flex items-end gap-1 py-[9px] pl-2 pr-[9px] md:gap-1.5">
+        <label htmlFor="composer-input" className="sr-only">
+          {mode === 'mentia' ? 'Message Mentia AI' : 'Message the assistant'}
+        </label>
+        <textarea
+          id="composer-input"
+          ref={taRef}
+          rows={2}
+          autoFocus={autoFocus}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder={mode === 'mentia' ? 'What’s on your mind?' : 'Write your message…'}
+          className="scroll-thin block max-h-[200px] w-full resize-none bg-transparent px-5 pb-1 pt-4 text-[16px] leading-6 text-ink outline-none placeholder:text-subtle"
+        />
+
+        <div className="flex items-center gap-1 px-2 pb-2">
           <button
             ref={plusRef}
             type="button"
@@ -141,46 +160,23 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
             >
               <Plug size={18} aria-hidden /> Connect apps
             </button>
-            {/* Temporary chat changes how this conversation is stored, so it
-                stays one tap from where you type. It lives in this menu rather
-                than in the row: on a 390px phone its old 40px button left the
-                text field about 128px wide. */}
-            <div className="my-1 border-t border-line" />
-            <button
-              role="menuitem"
-              className="menu-item"
-              aria-pressed={temporary}
-              title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
-              onClick={() => {
-                setPlusOpen(false);
-                setTemporary(!temporary);
-              }}
-            >
-              <CircleDashed size={18} aria-hidden />
-              <span className="flex-1">Temporary chat</span>
-              <span className="text-[13px] text-muted">{temporary ? 'On · not saved' : 'Off'}</span>
-            </button>
           </Popover>
 
-          <label htmlFor="composer-input" className="sr-only">
-            {mode === 'mentia' ? 'Message Mentia AI' : 'Message the assistant'}
-          </label>
-          <textarea
-            id="composer-input"
-            ref={taRef}
-            rows={1}
-            autoFocus={autoFocus}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            placeholder={mode === 'mentia' ? 'Ask Mentia AI' : 'Ask the assistant'}
-            className="scroll-thin max-h-[200px] min-w-0 flex-1 resize-none self-center bg-transparent py-2 text-[17px] leading-6 text-ink outline-none placeholder:text-subtle"
-          />
+          {/* Temporary chat sits with the composer now: it changes how this one
+              conversation is stored, so it belongs next to where you type. */}
+          <button
+            type="button"
+            onClick={() => setTemporary(!temporary)}
+            aria-pressed={temporary}
+            aria-label={temporary ? 'Turn off temporary chat' : 'Turn on temporary chat'}
+            title={temporary ? 'Temporary chat on — this chat is not saved' : 'Temporary chat — don’t save this chat'}
+            className={cx(
+              'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition duration-150 ease-move',
+              temporary ? 'bg-ink text-canvas' : 'text-muted hover:bg-hover hover:text-ink',
+            )}
+          >
+            <span key={temporary ? 'temp-on' : 'temp-off'} className={temporary ? 'icon-swap inline-flex' : 'inline-flex'}><CircleDashed size={20} aria-hidden /></span>
+          </button>
 
           <button
             type="button"
@@ -193,7 +189,7 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
                 : 'Off: reply immediately. Turn on to add a moment of deliberation.'
             }
             className={cx(
-              'hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[16px] transition-colors sm:inline-flex md:px-3',
+              'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-[16px] transition-colors md:px-3',
               think ? 'bg-brand/10 text-brand-ink' : 'text-muted hover:bg-hover hover:text-ink',
             )}
           >
@@ -201,10 +197,7 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
             <span className="hidden sm:inline">Think</span>
           </button>
 
-          {/* Dictation has no separate button on a phone: the round button on
-              the right already opens voice mode, and two audio controls in a
-              390px row left no room to read what you typed. */}
-          <button type="button" className="icon-btn hidden text-ink sm:inline-flex" onClick={() => setVoiceOpen('dictate')} aria-label="Dictate">
+          <button type="button" className="icon-btn ml-auto text-ink" onClick={() => setVoiceOpen('dictate')} aria-label="Dictate">
             <Mic size={20} aria-hidden />
           </button>
 
@@ -212,7 +205,7 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
             <button
               type="button"
               onClick={stop}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink text-canvas"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink text-canvas"
               aria-label="Stop generating"
             >
               <Square size={14} fill="currentColor" aria-hidden />
@@ -221,19 +214,19 @@ export function Composer({ autoFocus = false, showTemporaryNote = false }: { aut
             <button
               type="button"
               onClick={submit}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-transform hover:scale-105"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Send message"
             >
-              <ArrowUp size={20} strokeWidth={2.5} aria-hidden />
+              <ArrowUp size={18} strokeWidth={2.5} aria-hidden /> Send
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setVoiceOpen('voice')}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-transform hover:scale-105"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Start voice mode"
             >
-              <AudioLines size={19} aria-hidden />
+              <AudioLines size={18} aria-hidden /> Talk
             </button>
           )}
         </div>

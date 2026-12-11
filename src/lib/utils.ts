@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { Mode } from '../types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -31,33 +30,6 @@ export const titleFrom = (text: string) => {
   const t = text.trim().replace(/\s+/g, ' ');
   return t.length > 38 ? t.slice(0, 36) + '…' : t || 'New chat';
 };
-
-/**
- * Titles for Mentia chats.
- *
- * The sidebar is in plain view of anyone who looks at the screen, so a Mentia
- * title must never repeat what the person wrote: a chat that starts "I want to
- * kill myself" would display that sentence in the chat list. The titles are
- * neutral, carry no mood label, and stay short.
- */
-export const MENTIA_TITLES = [
-  'A hard day',
-  'Something on your mind',
-  'Talking it through',
-  'A quiet check-in',
-  'Time for yourself',
-] as const;
-
-/** Rotate the list so several Mentia rows stay distinguishable. */
-export const mentiaTitle = (index = 0) =>
-  MENTIA_TITLES[Math.abs(Math.trunc(index)) % MENTIA_TITLES.length];
-
-/**
- * Title for a new chat. Only Chat and Work may quote the first message; a
- * Mentia chat gets a discreet title instead.
- */
-export const chatTitle = (mode: Mode, text: string, mentiaIndex = 0) =>
-  mode === 'mentia' ? mentiaTitle(mentiaIndex) : titleFrom(text);
 
 export function usePrefersReducedMotion(): boolean {
   const query = '(prefers-reduced-motion: reduce)';

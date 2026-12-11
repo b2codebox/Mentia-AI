@@ -6,12 +6,9 @@
 import { emotionFor } from '../data/responses.ts';
 import type { HandoffPayload } from '../data/followUps.ts';
 import type { Chat, Message } from '../types.ts';
-import { chatTitle, uid } from './utils.ts';
+import { titleFrom, uid } from './utils.ts';
 
-export function buildHandoffChat(
-  payload: HandoffPayload,
-  opts: { temporary?: boolean; titleIndex?: number } = {},
-): Chat {
+export function buildHandoffChat(payload: HandoffPayload, opts: { temporary?: boolean } = {}): Chat {
   const { opener, from, exchange } = payload;
   const userText = exchange.find((m) => m.role === 'user')?.content ?? '';
   // The same detector the surface that offered the handoff already used.
@@ -31,9 +28,7 @@ export function buildHandoffChat(
 
   return {
     id: uid(),
-    // A Mentia chat never shows the person's words in the sidebar, so the
-    // handoff gets the same discreet title as any other Mentia chat.
-    title: chatTitle('mentia', userText || opener, opts.titleIndex),
+    title: titleFrom(userText || opener),
     mode: 'mentia',
     model: 'mentia-1',
     messages,

@@ -15,6 +15,10 @@ interface ImportMetaEnv {
   readonly VITE_AI_API_KEY?: string;
   readonly VITE_AI_BASE_URL?: string;
   readonly VITE_AI_MODEL?: string;
+  /** ElevenLabs key for live voice. Same warning: it ends up in the bundle. */
+  readonly VITE_ELEVENLABS_API_KEY?: string;
+  readonly VITE_ELEVENLABS_VOICE_ID?: string;
+  readonly VITE_ELEVENLABS_AGENT_ID?: string;
   /** Earlier Qwen-only names, still honoured by envAIConfig(). */
   readonly VITE_QWEN_API_KEY?: string;
   readonly VITE_QWEN_BASE_URL?: string;

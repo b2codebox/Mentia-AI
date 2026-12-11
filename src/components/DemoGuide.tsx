@@ -24,7 +24,7 @@ export function DemoGuide() {
       role="dialog"
       aria-modal="false"
       aria-labelledby="demo-guide-title"
-      className="fixed inset-x-3 bottom-[84px] z-50 max-h-[70dvh] overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-pop animate-fade-in md:inset-x-auto md:bottom-5 md:right-5 md:w-[400px]"
+      className="fixed inset-x-3 bottom-[84px] z-50 max-h-[70dvh] overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-pop animate-pop-in origin-bottom-right md:inset-x-auto md:bottom-5 md:right-5 md:w-[400px]"
     >
       <div className="flex items-center justify-between">
         <h2 id="demo-guide-title" className="inline-flex items-center gap-2 text-[18px] font-semibold">
@@ -37,7 +37,7 @@ export function DemoGuide() {
       <p className="mt-0.5 text-[15px] text-muted">Five steps to show teachers what Mentia AI adds.</p>
       <ol className="mt-3 space-y-3">
         {DEMO_STEPS.map((s, i) => (
-          <li key={i} className="flex gap-3">
+          <li key={i} className="stagger-row flex gap-3" style={{ animationDelay: `${i * 50}ms` }}>
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-card-1 text-[14px] font-semibold text-onpastel">{i + 1}</span>
             <div>
               <p className="text-[16px] font-medium leading-6">{s.click}</p>

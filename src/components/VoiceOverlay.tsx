@@ -2,14 +2,42 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUp, Mic, MicOff, X } from 'lucide-react';
 import { useStore } from '../store';
+import { voiceReady } from '../lib/elevenlabs';
 import { cx, usePrefersReducedMotion } from '../lib/utils';
 import { MentiaMark } from './Icons';
+import { LiveVoice } from './LiveVoice';
+import { AgentVoice } from './AgentVoice';
 
-// Simulated voice mode: no microphone access, no audio. A canned transcript is "heard".
+// Voice mode is live when an ElevenLabs key is set: a call with the agent if an
+// agent ID is set (AgentVoice), else one turn at a time (LiveVoice), which is
+// also the fallback when the agent fails. Otherwise, and
+// always for dictation, it is simulated: no microphone access, no audio. A
+// canned transcript is "heard".
 const TRANSCRIPT = "I've been feeling really stressed about exams this week";
 const BARS = 28;
 
 export function VoiceOverlay() {
+  const { voiceOpen, settings } = useStore();
+  const [failed, setFailed] = useState<{ reason: string; crisis: boolean } | null>(null);
+
+  // Closing voice mode gives the agent another chance next time.
+  useEffect(() => {
+    if (!voiceOpen) setFailed(null);
+  }, [voiceOpen]);
+
+  if (voiceOpen === 'voice' && voiceReady(settings.voice)) {
+    if (settings.voice.agentId.trim() && !failed) return <AgentVoice onFail={(reason, crisis) => setFailed({ reason, crisis })} />;
+    return (
+      <LiveVoice
+        notice={failed ? `Live call unavailable, using standard voice. ${failed.reason}` : undefined}
+        startWithCrisis={failed?.crisis}
+      />
+    );
+  }
+  return <SimulatedVoice />;
+}
+
+function SimulatedVoice() {
   const { voiceOpen, setVoiceOpen, send, setDictation } = useStore();
   const reduced = usePrefersReducedMotion();
   const [heard, setHeard] = useState('');
@@ -58,13 +86,13 @@ export function VoiceOverlay() {
       role="dialog"
       aria-modal="true"
       aria-label={voiceOpen === 'dictate' ? 'Dictation' : 'Voice mode'}
-      className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-canvas bg-backdrop px-6 dark:bg-none pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-fade-in"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-between bg-canvas bg-backdrop px-6 dark:bg-none pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] animate-modal-in"
     >
       <div className="flex w-full max-w-3xl items-center justify-between">
         <span className="inline-flex items-center gap-2 text-[17px] font-medium">
           <MentiaMark size={22} /> {voiceOpen === 'dictate' ? 'Dictation' : 'Mentia AI voice'}
         </span>
-        <span className="rounded-full bg-surface/80 px-3 py-1 text-[14px] text-muted">Simulated · no audio is recorded</span>
+        <span className="text-[14px] text-muted">Simulated · no audio is recorded</span>
       </div>
 
       <div className="flex flex-col items-center gap-8">
@@ -84,7 +112,7 @@ export function VoiceOverlay() {
                 className={cx('w-[5px] origin-center rounded-full', !reduced && !muted && 'animate-wave-bar')}
                 style={{
                   height: h,
-                  background: ['#22B3D3', '#C2479F', '#219D63', '#E8B923'][i % 4],
+                  background: ['#74CFE2', '#E79FD4', '#8FD9AE', '#E9C46A'][i % 4], // Mentia pastel stops (index.css .mentia-stop-*), deepened for thin bars
                   animationDelay: `${(i % 7) * 0.12}s`,
                   opacity: muted ? 0.3 : 0.9,
                   transform: reduced || muted ? 'scaleY(0.5)' : undefined,
