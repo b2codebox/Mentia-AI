@@ -214,6 +214,7 @@ export function Composer({ autoFocus = false }: { autoFocus?: boolean }) {
             <button
               type="button"
               onClick={submit}
+              data-demo="send"
               className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-medium text-white transition-opacity hover:opacity-90"
               aria-label="Send message"
             >

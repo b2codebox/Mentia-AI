@@ -6,9 +6,12 @@
 import { emotionFor } from '../data/responses.ts';
 import type { HandoffPayload } from '../data/followUps.ts';
 import type { Chat, Message } from '../types.ts';
-import { titleFrom, uid } from './utils.ts';
+import { chatTitle, uid } from './utils.ts';
 
-export function buildHandoffChat(payload: HandoffPayload, opts: { temporary?: boolean } = {}): Chat {
+export function buildHandoffChat(
+  payload: HandoffPayload,
+  opts: { temporary?: boolean; titleIndex?: number } = {},
+): Chat {
   const { opener, from, exchange } = payload;
   const userText = exchange.find((m) => m.role === 'user')?.content ?? '';
   // The same detector the surface that offered the handoff already used.
@@ -28,7 +31,7 @@ export function buildHandoffChat(payload: HandoffPayload, opts: { temporary?: bo
 
   return {
     id: uid(),
-    title: titleFrom(userText || opener),
+    title: chatTitle('mentia', userText || opener, opts.titleIndex),
     mode: 'mentia',
     model: 'mentia-1',
     messages,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { Mode } from '../types';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -30,6 +31,20 @@ export const titleFrom = (text: string) => {
   const t = text.trim().replace(/\s+/g, ' ');
   return t.length > 38 ? t.slice(0, 36) + '…' : t || 'New chat';
 };
+
+export const MENTIA_TITLES = [
+  'A hard day',
+  'Something on your mind',
+  'Talking it through',
+  'A quiet check-in',
+  'Time for yourself',
+] as const;
+
+export const mentiaTitle = (index = 0) =>
+  MENTIA_TITLES[Math.abs(Math.trunc(index)) % MENTIA_TITLES.length];
+
+export const chatTitle = (mode: Mode, text: string, mentiaIndex = 0) =>
+  mode === 'mentia' ? mentiaTitle(mentiaIndex) : titleFrom(text);
 
 export function usePrefersReducedMotion(): boolean {
   const query = '(prefers-reduced-motion: reduce)';

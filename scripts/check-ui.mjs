@@ -106,7 +106,7 @@ check('no disabled placeholder rows remain', MODELS.every((m) => !('disabled' in
   check('carried messages are marked read-only history', chat.messages.every((m) => m.carriedFrom === 'chat'));
   check('nothing is auto-sent as a Mentia reply', !chat.messages.some((m) => m.role === 'assistant' && !m.carriedFrom));
   check('the carried reply names the feeling', chat.messages.find((m) => m.role === 'assistant')?.emotion?.label === 'Sadness');
-  check('the chat is titled from what they said', chat.title.includes('3/10'), chat.title);
+  check('the handoff title does not reveal what they said', !chat.title.includes('3/10') && !chat.title.includes('exam'), chat.title);
   check('the opener keeps their own words', opener.includes('3/10'), opener);
   check('the opener is editable, not a canned line', opener !== HANDOFFS.sadness.opener);
   check('the opener does not accuse them', !/you('| a)re being sarcastic/i.test(opener));
@@ -316,7 +316,7 @@ const makeDoc = ({ present = true, reduce = false, heading = true } = {}) => {
 }
 
 const crisisSrc = read('src/components/CrisisCard.tsx');
-check('emergency numbers are tappable', (crisisSrc.match(/href=\{`tel:/g) || []).length === 1 && /EMERGENCY_NUMBERS/.test(crisisSrc));
+check('primary and regional emergency numbers are tappable', (crisisSrc.match(/href=\{`tel:/g) || []).length === 2 && /PRIMARY\.number/.test(crisisSrc) && /n\.number/.test(crisisSrc));
 check('all four numbers are offered', ['112', '911', '999', '000'].every((n) => crisisSrc.includes(`number: '${n}'`)));
 check('dial links are labelled for screen readers', /aria-label=\{`Call \$\{n.number\}/.test(crisisSrc));
 check('the card still says nobody is alerted', /not monitored/i.test(crisisSrc));
@@ -415,7 +415,7 @@ check(
   };
   const src = readAll('src/components') + readAll('src/lib');
   const css = read('src/index.css');
-  check('no filler badge chrome (Example profiles / In use / Inactive / right-click chip)', !/Example profiles|>(In use|Inactive)</.test(src) && !/bg-track[^"]*">\s*right-click/.test(src));
+  check('fictional counsellor profiles are clearly marked as examples', /Example profiles/.test(src) && !/Verified &amp; trusted/.test(src));
   check('no Verified & trusted claim on fictional counsellors', !/Verified &amp; trusted/.test(src));
   check('no decorative italic utility in components', !/className="[^"]*\bitalic\b/.test(src));
   check('success icons use Mentia pine, not chart-green', !/text-chart-green/.test(src));

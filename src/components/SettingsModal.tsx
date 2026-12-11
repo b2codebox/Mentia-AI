@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AudioLines, Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
-import { ACCOUNT } from '../config';
+import { ACCOUNT, planName } from '../config';
 import { useStore, type SettingsTab } from '../store';
 import { AI_PRESETS, aiReady, isProxyConfig, streamChat } from '../lib/qwen';
 import { voiceReady } from '../lib/elevenlabs';
@@ -8,6 +8,7 @@ import { cx } from '../lib/utils';
 import { Modal } from './Modal';
 import { Switch } from './Switch';
 import { VoicePanel } from './VoiceSettings';
+import { RegionSelect } from './FindHelp';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Cog }> = [
   { id: 'general', label: 'General', icon: Cog },
@@ -411,7 +412,7 @@ function DataPanel() {
 }
 
 export function SettingsModal() {
-  const { settingsTab, openSettings, settings, updateSettings, setDemoOpen } = useStore();
+  const { settingsTab, openSettings, settings, updateSettings, setDemoOpen, setPlansOpen } = useStore();
   const tab = settingsTab ?? 'general';
   const close = () => openSettings(null);
 
@@ -467,6 +468,21 @@ export function SettingsModal() {
                   ))}
                 </select>
               </Row>
+              <Row label="Region" hint="Sets the help numbers and services you see. Automatic detection sends your IP address to api.country.is.">
+                <RegionSelect />
+              </Row>
+              <Row label="Plan" hint={`You are on ${planName(settings.plan)}. No payment is taken in this prototype.`}>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  onClick={() => {
+                    close();
+                    setPlansOpen(true);
+                  }}
+                >
+                  See plans
+                </button>
+              </Row>
               <Row label="Interface sounds" hint="Off by default. Quiet blips for sending, receiving and switching — no sound on support or error messages.">
                 <Switch
                   size="md"
@@ -476,7 +492,7 @@ export function SettingsModal() {
                   label="Interface sounds"
                 />
               </Row>
-              <Row label="Signed in as" hint={`${ACCOUNT.email} · ${ACCOUNT.plan} plan`}>
+              <Row label="Signed in as" hint={`${ACCOUNT.email} · ${planName(settings.plan)} plan`}>
                 <span className="text-[16px] font-medium">{ACCOUNT.name}</span>
               </Row>
               <Row label="Demo guide" hint="5 suggested steps for presenting Mentia AI. Shortcut: ?">

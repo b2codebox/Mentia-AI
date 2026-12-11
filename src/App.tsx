@@ -6,8 +6,11 @@ import { BottomNav } from './components/BottomNav';
 import { ChatView } from './components/ChatView';
 import { CheckinView } from './components/CheckinView';
 import { DemoGuide } from './components/DemoGuide';
+import { DemoPlayer } from './components/DemoPlayer';
+import { PlansModal } from './components/PlansModal';
 import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
+import { PersonHandoff } from './components/PersonHandoff';
 import { Sidebar } from './components/Sidebar';
 import { MentiaIconDefs } from './components/MentiaIcon';
 import { Toast } from './components/Toast';
@@ -95,6 +98,8 @@ export default function App() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:my-2 lg:mr-2 lg:rounded-[28px]">
         <TopBar />
+        <DemoPlayer />
+        <PlansModal />
         <main id="main" className="min-h-0 flex-1">
           <div key={view} className="h-full animate-fade-in">{page}</div>
         </main>
@@ -102,6 +107,7 @@ export default function App() {
       </div>
 
       <SettingsModal />
+      <PersonHandoff />
       <DemoGuide />
       <VoiceOverlay />
       <Toast />

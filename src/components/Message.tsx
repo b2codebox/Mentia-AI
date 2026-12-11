@@ -207,6 +207,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
                 send(followUp.prompt);
               }}
               disabled={followUp.action !== 'support' && !!streamingId}
+              data-demo="followup"
               title={followUp.action === 'support' ? 'Jump to support options' : `Send: ${followUp.prompt}`}
               className="mr-1.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[14px] font-medium text-ink transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -229,6 +230,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
           {handoff && (
             <button
               type="button"
+              data-demo="to-mentia"
               onClick={() => {
                 const opener = handoffOpener(userPrompt, offMode?.family ?? 'reflective');
                 handoffToMentia({
