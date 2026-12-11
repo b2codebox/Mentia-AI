@@ -33,7 +33,7 @@ import {
   stringField,
   type ProxyReq,
   type ProxyRes,
-} from './_proxy-config.ts';
+} from './_proxy-config.js';
 
 export const config = { runtime: 'nodejs' };
 

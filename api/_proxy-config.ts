@@ -64,6 +64,7 @@ export interface ProxyRes {
   setHeader: (name: string, value: string) => void;
   json: (body: unknown) => void;
   send: (body: unknown) => void;
+  write: (chunk: Uint8Array) => void;
   end: (body?: unknown) => void;
 }
 

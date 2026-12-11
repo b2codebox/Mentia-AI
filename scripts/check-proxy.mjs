@@ -7,8 +7,17 @@
 //   npm run test:proxy
 
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { register } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// The api/ files import each other as `.js`, which is what exists once Vercel
+// has compiled them. Here only the `.ts` source exists, so map one to the other.
+const hook = `export async function resolve(spec, ctx, next) {
+  const local = ctx.parentURL?.includes('/api/') && spec.startsWith('./') && spec.endsWith('.js');
+  return next(local ? spec.slice(0, -3) + '.ts' : spec, ctx);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hook)}`);
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const results = [];
@@ -51,8 +60,14 @@ function mockRes() {
   r.status = (c) => { r.code = c; return r; };
   r.setHeader = (k, v) => { r.headers[k] = v; };
   r.json = (b) => { r.jsonBody = b; r.body += JSON.stringify(b); };
-  r.send = (b) => { r.body += typeof b === 'string' ? b : new TextDecoder().decode(b); };
-  r.end = () => {};
+  // Like the real response: send() closes it, only write() can be repeated.
+  const append = (b) => {
+    if (r.ended) throw new Error('write after end');
+    r.body += typeof b === 'string' ? b : new TextDecoder().decode(b);
+  };
+  r.write = (b) => { append(b); return true; };
+  r.send = (b) => { append(b); r.ended = true; };
+  r.end = () => { r.ended = true; };
   return r;
 }
 

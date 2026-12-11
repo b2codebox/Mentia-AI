@@ -18,7 +18,7 @@ import {
   sendError,
   type ProxyReq,
   type ProxyRes,
-} from './_proxy-config.ts';
+} from './_proxy-config.js'; // .js: Vercel compiles each file, so no .ts exists at runtime
 
 export const config = { runtime: 'nodejs' };
 
@@ -113,7 +113,7 @@ export default async function handler(req: ProxyReq, res: ProxyRes): Promise<voi
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      res.send(value);
+      res.write(value); // not send(): that closes the response after one chunk
     }
   } catch {
     /* client went away mid-stream; nothing useful left to send */
