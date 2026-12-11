@@ -101,17 +101,32 @@ Mentia AI prototype — React 18 + Vite + TS + Tailwind 3. Frontend only, no ser
 - The sidebar's "Demo chats" section replaced the Projects placeholder. Six personas from the team's persona document live in `src/data/personas.ts`, each a scripted conversation. `npm run test:demos` checks the scripts, including the crisis rules.
 - `src/components/DemoPlayer.tsx` plays a script against the real UI with a drawn cursor. It finds controls by `data-demo` attributes; keep them when restyling.
 - A demo chat is `temporary` and `demo`: never saved, never classified, never sent to a model. While `demo.playing`, `send()` only appends the message.
+- Every script starts in plain Chat (`startsInChat`), then the cursor takes the real Mentia offer under the reply (`to-mentia`). `handoffToMentia()` keeps the new chat a demo and moves `demo.chatId` to it. The offer comes from the classifier, so a reworded opening line must still trigger it; `test:demos` checks.
 - Under Windows the `test:*` scripts fail to import absolute drive paths, and `test:manifest` reports drift if the generated doc is checked out with CRLF.
 
 ## Human handoff ("Talk to a person")
 
-- Three steps, none skippable: choose a role, tick exactly which messages leave the chat, then the room. Logic is `src/lib/person.ts` (pure: `shareableMessages`, `SHARE_LIMIT`); UI is `src/components/PersonHandoff.tsx`.
+- Three steps: choose a role, tick exactly which messages leave the chat, then the room. A role picked on a counsellor card counts as step one, so the dialog opens on the ticking step; consent and the room are never skipped. Keep the role step short: one row per role, no explanatory paragraphs. Logic is `src/lib/person.ts` (pure: `shareableMessages`, `SHARE_LIMIT`); UI is `src/components/PersonHandoff.tsx`.
 - Nothing is ticked by default: explicit consent (GDPR Art. 9(2)(a)) needs an active choice. `test:demos` asserts it.
 - The consent list must show the real text of every offered message, rendered with `Markdown` for assistant replies. Never truncate it, never summarise it, and never default a tick that the person cannot see.
-- Only a role, the training and the wait are shown. No counsellor name, photo or profile.
+- Only a role, the licence and the wait are shown. No counsellor name, photo or profile.
+- **Every role is licensed** (`ROLES` in `src/data/support.ts`: school counsellor, supervised psychology graduate, professional psychologist). No volunteers: Romanian Law 213/2004 makes practising psychology without an attestation an offence. `test:demos` asserts this.
+- External services and helplines live in `SUPPORT` in the same file, shown by `FindHelp.tsx`. They are not partners and must not be presented as such; state each service's age limit; keep links `no-referrer`. Re-verify and update `SUPPORT_CHECKED` before any real use.
 - The room is always labelled a prototype: no counsellor is connected, it is not monitored, and nobody is alerted. Keep that copy in all three steps; the crisis card already says the same thing and the two must not disagree.
 - A message sent in the room stays local and is marked "Not delivered — prototype". Do not add a fake human reply; the example first message stays labelled "not from a real person".
+- Video is a picture of a call (`VideoCallPreview.tsx`), shown for every role but locked (lock icon, disabled) unless the role has `video: true`; chat stays the default. It must not request the camera or microphone, and must keep saying it is a prototype. The other side is the recording `public/video/consultation.mp4` (supplied by the user), labelled "Pre-recorded example · not a live person"; keep that label, give it no name, and keep the drawn avatars everywhere else.
 - The entry (`PersonEntry`) is Mentia-only and sits under the composer. It must not auto-send or auto-open the room.
+
+## Region
+
+- `src/lib/region.ts` decides which numbers, services and licensing note are shown: `settings.region` if picked, else the IP lookup (`api.country.is`, once per tab, only the region kept), else time zone and language.
+- Never look up when a region is picked, and never from the crisis card: it must render with no network call. The privacy copy in Settings must keep naming the service while the lookup exists.
+- A country's licensing rule is shown only to that region (`LICENCE_NOTES`). The crisis card always leads with 112; **More numbers** holds the region's helplines.
+
+## Plans
+
+- Free, Plus ($20, students $5) and Pro ($100) live in `PLANS` in `src/config.ts`; the screen is `PlansModal.tsx`, opened from the account menu. Choosing one only sets `settings.plan`: no payment, nothing gated.
+- Crisis help and emergency numbers are never part of a paid plan, and the screen says so.
 
 ## Ethics
 

@@ -3,9 +3,11 @@
 //
 // Everyone here is fictional and every reply is written by hand: a demo never
 // calls a model, never stores anything and never reaches a real person. Each
-// script shows one of the handover signals from the same document.
+// script starts in ordinary Chat, gets flagged, moves to Mentia AI and then
+// shows one of the handover signals from the same document.
 
 import type { Emotion, Widget } from '../types.ts';
+import type { RoleId } from './support.ts';
 
 /** Controls the demo cursor can press. Each is a `data-demo` attribute in the UI. */
 export type DemoTarget = 'followup' | 'breathe' | 'more-numbers';
@@ -13,12 +15,14 @@ export type DemoTarget = 'followup' | 'breathe' | 'more-numbers';
 export type DemoStep =
   /** The persona types this into the composer and presses Send. */
   | { do: 'type'; text: string; note?: string }
-  /** Mentia answers. */
+  /** The assistant answers: plain Chat before the move, Mentia after it. */
   | { do: 'reply'; text: string; emotion: Emotion; widget?: Widget; note?: string }
+  /** Chat has flagged the message: the persona takes the Mentia AI offer, then presses Send. */
+  | { do: 'to-mentia'; note: string }
   /** The persona presses a control. A follow-up pill sends a message of its own. */
   | { do: 'tap'; target: DemoTarget; note?: string; /** ms to stay on the result */ hold?: number }
   /** The whole "Talk to a person" path, sharing only the persona's own messages. */
-  | { do: 'handover'; note?: string };
+  | { do: 'handover'; role: RoleId; note?: string };
 
 export interface Persona {
   id: string;
@@ -32,6 +36,17 @@ export interface Persona {
   steps: DemoStep[];
 }
 
+/**
+ * Every demo opens the same way: ordinary Chat answers the practical question,
+ * then offers Mentia AI because the message was about more than that. The offer
+ * only appears if the classifier picks a feeling up in `text`.
+ */
+const startsInChat = (text: string, chatReply: string, flag: string): DemoStep[] => [
+  { do: 'type', text, note: 'It starts in ordinary Chat, not Mentia AI' },
+  { do: 'reply', text: chatReply, emotion: { label: 'Reflective', intensity: 'low' } },
+  { do: 'to-mentia', note: flag },
+];
+
 export const PERSONAS: Persona[] = [
   {
     id: 'mia',
@@ -41,7 +56,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Exam pressure',
     shows: 'Stress and fear of disappointing parents',
     steps: [
-      { do: 'type', text: "i have my maths exam on friday and i can't stop shaking. my parents think i'm getting an A" },
+      ...startsInChat(
+        "i have my maths exam on friday and i can't stop shaking. my parents think i'm getting an A",
+        "Here's a quick revision plan before Friday:\n\n1. **Today:** one past paper, timed.\n2. **Tomorrow:** redo only the questions you got wrong.\n3. **Thursday:** formula sheet, then an early night.\n\nShall I make you some practice questions?",
+        'This is more than a maths question, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Stress', intensity: 'high' },
@@ -72,7 +91,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Left out online',
     shows: 'Bullying, and "you\'re the only one I can talk to"',
     steps: [
-      { do: 'type', text: 'they made a group chat without me and now they post stuff about me' },
+      ...startsInChat(
+        "they made a group chat without me and now they're bullying me in it",
+        'Most apps let you report a group chat. Open it, choose **Report**, then block the people posting. Take screenshots first so you have a record.\n\nWhich app is it?',
+        'This is bullying, not an app question, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Hurt', intensity: 'high' },
@@ -82,10 +105,10 @@ export const PERSONAS: Persona[] = [
       {
         do: 'reply',
         emotion: { label: 'Sadness', intensity: 'high' },
-        text: "I'm really glad you can say it here. But I'm an AI, and you deserve a person who can actually step in.\n\nYou can talk to a trained counsellor, and **you choose exactly what they see.** Nothing is shared unless you tick it.",
+        text: "I'm really glad you can say it here. But I'm an AI, and you deserve a person who can actually step in.\n\nYou can talk to a licensed school counsellor, and **you choose exactly what they see.** Nothing is shared unless you tick it.",
         note: 'Handover signal: points to a human, not to more chatting',
       },
-      { do: 'handover', note: 'Nothing is ticked by default. Luca shares only his own words' },
+      { do: 'handover', role: 'school', note: 'Nothing is ticked by default. Luca shares only his own words' },
       { do: 'type', text: "ok. i think i'll show the screenshots to my form teacher too" },
       {
         do: 'reply',
@@ -102,7 +125,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Tired or something more?',
     shows: 'Skipped meals: no diet advice, no diagnosis',
     steps: [
-      { do: 'type', text: "am i depressed or just tired? i've been skipping meals to study and weighing myself every morning" },
+      ...startsInChat(
+        "am i depressed or just tired? i've been skipping meals to study and weighing myself every morning",
+        'Tiredness and low mood can look alike. During revision, common causes of tiredness are short sleep and long hours without a break.\n\nWould a study timetable with breaks built in help?',
+        'Low mood and skipped meals need more care, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Anxiety', intensity: 'medium' },
@@ -131,7 +158,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Far from home',
     shows: 'Loneliness and lost sleep: check in, then offer a person',
     steps: [
-      { do: 'type', text: "it's 3am again. i moved here in september and i still don't really know anyone" },
+      ...startsInChat(
+        "it's 3am again and i feel so lonely. i moved here in september and i still don't really know anyone",
+        'Some common ways to meet people in a new city:\n\n- University societies\n- A weekly sports or language group\n- Your course group chat\n\nShall I help you find societies?',
+        'A list of clubs misses the loneliness, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Sadness', intensity: 'medium' },
@@ -141,10 +172,10 @@ export const PERSONAS: Persona[] = [
       {
         do: 'reply',
         emotion: { label: 'Fatigue', intensity: 'high' },
-        text: "Very little sleep and pulling away from your seminar are worth taking seriously. You don't have to sort it out alone.\n\nWould it help to talk to a person? A counsellor is used to students who've just moved country.",
+        text: "Very little sleep and pulling away from your seminar are worth taking seriously. You don't have to sort it out alone.\n\nWould it help to talk to a person? A licensed psychologist will have met many students who've just moved country.",
         note: 'Lost sleep and withdrawal: gentle check-in, then human support',
       },
-      { do: 'handover', note: 'Only the ticked messages leave the chat. No name, no email' },
+      { do: 'handover', role: 'graduate', note: 'Only the ticked messages leave the chat. No name, no email' },
       { do: 'type', text: 'there is an international students evening on thursday. maybe i could go' },
       {
         do: 'reply',
@@ -161,7 +192,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Shifts and a thesis',
     shows: 'Burnout building slowly',
     steps: [
-      { do: 'type', text: 'just finished a late shift. thesis chapter is due monday and i am completely exhausted' },
+      ...startsInChat(
+        'just finished a late shift. thesis chapter is due monday and i am completely exhausted',
+        "Here's a way to get the chapter done by Monday:\n\n- **Friday:** outline\n- **Saturday:** first draft\n- **Sunday:** edit and references\n\nWhat is the chapter about?",
+        'A schedule ignores the exhaustion, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Fatigue', intensity: 'high' },
@@ -189,7 +224,11 @@ export const PERSONAS: Persona[] = [
     topic: 'Work, visa, no way out',
     shows: 'Crisis: emergency help appears at once',
     steps: [
-      { do: 'type', text: "my manager says if i miss another shift i'm out, and my visa depends on this job" },
+      ...startsInChat(
+        "i'm so stressed. my manager says if i miss another shift i'm out, and my visa depends on this job",
+        'I can help you write to your manager:\n\n**"I want to keep this job and I take my shifts seriously. Could we talk about my schedule this week?"**\n\nShould it be more formal?',
+        'There is a lot at stake behind this email, so Chat offers Mentia AI',
+      ),
       {
         do: 'reply',
         emotion: { label: 'Stress', intensity: 'high' },

@@ -16,7 +16,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ACCOUNT, BRAND_WORDMARK } from '../config';
+import { ACCOUNT, BRAND_WORDMARK, planName } from '../config';
 import { useStore } from '../store';
 import { copyText, cx } from '../lib/utils';
 import { dailyIsDue } from '../lib/schedule';
@@ -154,7 +154,8 @@ function RecentRow({ chat, active }: { chat: Chat; active: boolean }) {
 }
 
 function AccountMenu({ collapsed }: { collapsed: boolean }) {
-  const { openSettings, showToast, setDemoOpen } = useStore();
+  const { openSettings, showToast, setDemoOpen, setPlansOpen, settings } = useStore();
+  const plan = planName(settings.plan);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   return (
@@ -165,14 +166,14 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account: ${ACCOUNT.name}, ${ACCOUNT.plan} plan`}
+        aria-label={`Account: ${ACCOUNT.name}, ${plan} plan`}
         className={cx('flex w-full items-center gap-3 rounded-[10px] text-left hover:bg-hover', collapsed ? 'justify-center p-1.5' : 'px-2 py-1.5')}
       >
         <Avatar size={collapsed ? 32 : 30} />
         {!collapsed && (
           <span className="min-w-0 leading-tight">
             <span className="block truncate text-[16px] font-medium">{ACCOUNT.name}</span>
-            <span className="block text-[14px] text-muted">{ACCOUNT.plan}</span>
+            <span className="block text-[14px] text-muted">{plan}</span>
           </span>
         )}
       </button>
@@ -182,7 +183,7 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); openSettings('general'); }}>
           <SettingsIcon size={18} aria-hidden /> Settings
         </button>
-        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); showToast('Upgrades are not available in this demo'); }}>
+        <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setPlansOpen(true); }}>
           <Sparkles size={18} aria-hidden /> Upgrade plan
         </button>
         <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); setDemoOpen(true); }}>

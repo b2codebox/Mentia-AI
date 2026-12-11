@@ -3,9 +3,39 @@
 export const ACCOUNT = {
   name: 'Alex Rivera',
   email: 'alex.rivera@example.com',
-  plan: 'Free',
   initials: 'AR',
 };
+
+export type PlanId = 'free' | 'plus' | 'pro';
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  /** US dollars a month. */
+  price: number;
+  studentPrice?: number;
+  features: string[];
+}
+
+/** Prices are the team's; the feature lists are a first proposal. No payment exists. */
+export const PLANS: Plan[] = [
+  { id: 'free', name: 'Free', price: 0, features: ['Chat and Mentia AI', 'Daily check-ins', 'Crisis help'] },
+  {
+    id: 'plus',
+    name: 'Plus',
+    price: 20,
+    studentPrice: 5,
+    features: ['Everything in Free', 'Longer voice conversations', 'Weekly mood summary', 'Chat with a licensed professional'],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    price: 100,
+    features: ['Everything in Plus', 'Video calls with psychologists', 'Shorter waiting times'],
+  },
+];
+
+export const planName = (id: PlanId) => PLANS.find((p) => p.id === id)?.name ?? 'Free';
 
 /** Text wordmark shown at the top of the sidebar. Neutral on purpose: this is a
  *  prototype, not a reskin of someone else's product, and the live backend can

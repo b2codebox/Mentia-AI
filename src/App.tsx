@@ -5,6 +5,7 @@ import { ChatView } from './components/ChatView';
 import { CheckinView } from './components/CheckinView';
 import { DemoGuide } from './components/DemoGuide';
 import { DemoPlayer } from './components/DemoPlayer';
+import { PlansModal } from './components/PlansModal';
 import { ScheduledView } from './components/ScheduledView';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar } from './components/Sidebar';
@@ -94,6 +95,7 @@ export default function App() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-canvas lg:my-2 lg:mr-2 lg:rounded-[28px]">
         <TopBar />
         <DemoPlayer />
+        <PlansModal />
         <main id="main" className="min-h-0 flex-1">
           {page}
         </main>

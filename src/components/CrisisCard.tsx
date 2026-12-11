@@ -1,4 +1,6 @@
 import { LifeBuoy, Phone, UserRound } from 'lucide-react';
+import { SUPPORT } from '../data/support';
+import { useStore } from '../store';
 import { CounsellorCards } from './CounsellorCards';
 
 /**
@@ -10,7 +12,8 @@ const PRIMARY = { number: '112', where: 'EU, UK and most of Europe' };
 
 /**
  * Everything else sits behind "More numbers": four numbers in a row is a
- * directory, and a directory is not an action.
+ * directory, and a directory is not an action. In a supported region these are
+ * the local helplines; elsewhere, other countries' emergency numbers.
  */
 const OTHER_NUMBERS = [
   { number: '999', where: 'UK' },
@@ -21,10 +24,17 @@ const OTHER_NUMBERS = [
 /**
  * Shown instead of a breathing exercise when the lexicon detects a crisis, and
  * in every mode. Static and local on purpose: no network call, no telemetry,
- * nothing that can fail or log what the person wrote. Localise the numbers
- * before shipping to a real audience.
+ * nothing that can fail or log what the person wrote. The region is already
+ * known by the time it renders.
  */
 export function CrisisCard() {
+  const { region } = useStore();
+  const local = region === 'OTHER' ? null : SUPPORT[region];
+  const where = local?.label ?? PRIMARY.where;
+  const more = local
+    ? local.helplines.map((h) => ({ number: h.number, where: `${h.name} · ${h.hours}` }))
+    : OTHER_NUMBERS;
+
   return (
     <>
       <section
@@ -38,24 +48,24 @@ export function CrisisCard() {
 
         <a
           href={`tel:${PRIMARY.number}`}
-          aria-label={`Call ${PRIMARY.number}, the emergency number in ${PRIMARY.where}`}
+          aria-label={`Call ${PRIMARY.number}, the emergency number in ${where}`}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-[17px] font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
         >
           <Phone size={18} aria-hidden /> Call {PRIMARY.number}
         </a>
-        <p className="mt-1.5 text-center text-[14px] text-muted">{PRIMARY.where}</p>
+        <p className="mt-1.5 text-center text-[14px] text-muted">{where}</p>
 
         <details className="mt-3 border-t border-red-200 pt-2 dark:border-red-900">
           <summary data-demo="more-numbers" className="cursor-pointer text-[15px] font-medium">More numbers</summary>
           <ul className="mt-2 space-y-1.5">
-            {OTHER_NUMBERS.map((n) => (
+            {more.map((n) => (
               <li key={n.number}>
                 <a
-                  href={`tel:${n.number}`}
-                  aria-label={`Call ${n.number}, the emergency number in ${n.where}`}
+                  href={`tel:${n.number.replace(/\s/g, '')}`}
+                  aria-label={`Call ${n.number}, ${local ? n.where : `the emergency number in ${n.where}`}`}
                   className="inline-flex items-baseline gap-1.5 font-semibold underline decoration-red-400 underline-offset-2 hover:text-red-700 dark:hover:text-red-300"
                 >
-                  {n.number}
+                  <span className="whitespace-nowrap">{n.number}</span>
                   <span className="text-[13px] font-normal text-muted">{n.where}</span>
                 </a>
               </li>

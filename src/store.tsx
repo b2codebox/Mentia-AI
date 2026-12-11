@@ -9,11 +9,13 @@ import { buildHandoffChat } from './lib/handoff';
 import { DEFAULT_SCHEDULE, weekKey } from './lib/schedule';
 import { DEFAULT_REMINDERS } from './lib/notify';
 import { clearAll, load, loadSession, remove, removeSession, save, saveSession } from './lib/storage';
+import { browserRegion, lookupRegion, resolveRegion, type Region } from './lib/region';
 import { chatTitle, pruneChats, todayISO, uid } from './lib/utils';
 import type { Attachment, Chat, Message, Mode, MoodEntry, Project, Settings, View } from './types';
 import { createOneShot } from './lib/oneShot';
 import { spokenMessages, type SpokenTurn } from './lib/spoken';
 import { personaById } from './data/personas';
+import type { RoleId } from './data/support';
 
 export type SettingsTab = 'general' | 'personalization' | 'ai' | 'voice' | 'data';
 
@@ -52,6 +54,8 @@ interface Store {
   toast: Toast | null;
   settingsTab: SettingsTab | null;
   demoOpen: boolean;
+  plansOpen: boolean;
+  setPlansOpen: (open: boolean) => void;
   /** The "Talk to a person" dialog: choose, consent, prototype room. */
   personOpen: boolean;
   voiceOpen: 'voice' | 'dictate' | null;
@@ -93,7 +97,12 @@ interface Store {
   openSettings: (tab?: SettingsTab | null) => void;
   setDemoOpen: (open: boolean) => void;
   setVoiceOpen: (v: 'voice' | 'dictate' | null) => void;
-  openPerson: () => void;
+  /** The role picked before the dialog opened, if any. */
+  personRole: RoleId | null;
+  openPerson: (role?: RoleId) => void;
+  /** The region in effect: the one picked in Settings, else the detected one. */
+  region: Region;
+  detectedRegion: Region;
   closePerson: () => void;
   /** The scripted persona conversation on screen, if any. */
   demo: Demo | null;
@@ -120,6 +129,15 @@ export const useStore = () => {
 /** Bump when SEED_CHATS gains conversations, so existing devices merge them in. */
 export const SEED_VERSION = 2;
 
+const REMOVED_CHAT_TITLES = new Set([
+  'revision plan for science',
+  'fell out with my best friend',
+  'exam week stress',
+  'lesson plan: fractions',
+  'better sleep routine',
+  'edit 1980s photo',
+]);
+
 const DEFAULT_SETTINGS: Settings = {
   theme: 'light',
   language: 'English',
@@ -129,6 +147,8 @@ const DEFAULT_SETTINGS: Settings = {
   voice: DEFAULT_VOICE,
   schedule: DEFAULT_SCHEDULE,
   reminders: DEFAULT_REMINDERS,
+  region: 'auto',
+  plan: 'free',
 };
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -140,7 +160,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const seen = load<number>('seedVersion', 0);
     const merged =
       seen >= SEED_VERSION ? stored : [...SEED_CHATS.filter((s) => !stored.some((c) => c.id === s.id)), ...stored];
-    return pruneChats(merged);
+    // Remove the requested example/history chats from both seeded and saved data.
+    return pruneChats(merged.filter((chat) => !REMOVED_CHAT_TITLES.has(chat.title.trim().toLocaleLowerCase())));
   });
 
   useEffect(() => save('seedVersion', SEED_VERSION), []);
@@ -201,8 +222,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
+  const [plansOpen, setPlansOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
+  const [personRole, setPersonRole] = useState<RoleId | null>(null);
   const [demo, setDemo] = useState<Demo | null>(null);
+  const [detectedRegion, setDetectedRegion] = useState<Region>(
+    () => (loadSession('region') as Region) || browserRegion(),
+  );
+  const regionLookedUp = useRef(false);
   const [voiceOpen, setVoiceOpen] = useState<'voice' | 'dictate' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => load('sidebarCollapsed', false));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -238,6 +265,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     keep('voiceKey', settings.voice.apiKey, settings.voice.remember);
   }, [settings]);
   useEffect(() => save('moods', moods), [moods]);
+  // Asked once, at load, so the request says nothing about what is on screen.
+  // A region picked by hand means it is never made.
+  useEffect(() => {
+    if (settings.region !== 'auto' || regionLookedUp.current || loadSession('region')) return;
+    regionLookedUp.current = true;
+    lookupRegion().then((found) => {
+      if (!found) return;
+      saveSession('region', found);
+      setDetectedRegion(found);
+    });
+  }, [settings.region]);
   useEffect(() => save('reviews', reviews), [reviews]);
   useEffect(() => save('projects', projects), [projects]);
   useEffect(() => save('mode', mode), [mode]);
@@ -476,11 +514,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setStreamingId(null);
       setThinking(false);
 
-      const chat = buildHandoffChat(
+      const built = buildHandoffChat(
         { opener, from, exchange },
         { temporary, titleIndex: chats.filter((c) => c.mode === 'mentia').length },
       );
-      setChats((cs) => [chat, ...cs]);
+      // Taken inside a demo, the new chat is still the demo: never saved, and
+      // it replaces the Chat half so the script carries on in Mentia AI.
+      const demoChat = demo && activeChat?.id === demo.chatId ? activeChat : null;
+      const chat: Chat = demoChat
+        ? { ...built, id: `demo-${built.id}`, title: demoChat.title, temporary: true, demo: true }
+        : built;
+      setChats((cs) => [chat, ...cs.filter((c) => c.id !== demoChat?.id)]);
+      if (demoChat) setDemo((d) => d && { ...d, chatId: chat.id });
       setActiveChatId(chat.id);
       setModeState('mentia');
       setModel('mentia-1');
@@ -489,7 +534,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setDictation(opener);
       showToast('Opened in Mentia AI with your conversation — nothing is sent until you press send');
     },
-    [chats, setDictation, showToast, temporary],
+    [activeChat, chats, demo, setDictation, showToast, temporary],
   );
 
   const openChat = (id: string) => {
@@ -612,8 +657,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const chat: Chat = {
       id: `demo-${uid()}`,
       title: `Demo: ${persona.name}`,
-      mode: 'mentia',
-      model: 'mentia-1',
+      mode: 'chat',
+      model: 'standard',
       messages: [],
       updatedAt: Date.now(),
       temporary: true,
@@ -621,8 +666,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
     setChats((cs) => [chat, ...cs.filter((c) => !c.demo)]);
     setActiveChatId(chat.id);
-    setModeState('mentia');
-    setModel('mentia-1');
+    setModeState('chat');
+    setModel('standard');
     setViewState('chat');
     setDrawerOpen(false);
     setDemo({ personaId, chatId: chat.id, run: Date.now(), playing: true, from });
@@ -843,6 +888,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toast,
     settingsTab,
     demoOpen,
+    plansOpen,
+    setPlansOpen,
     personOpen,
     voiceOpen,
     sidebarCollapsed,
@@ -877,7 +924,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     openSettings,
     setDemoOpen,
     setVoiceOpen,
-    openPerson: () => setPersonOpen(true),
+    region: resolveRegion(settings.region, detectedRegion),
+    detectedRegion,
+    personRole,
+    openPerson: (role) => {
+      setPersonRole(role ?? null);
+      setPersonOpen(true);
+    },
     closePerson: () => setPersonOpen(false),
     demo,
     startDemo,

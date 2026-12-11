@@ -1,3 +1,5 @@
+import type { PlanId } from './config';
+import type { RegionSetting } from './lib/region';
 import type { ModelId } from './config';
 
 export type Mode = 'chat' | 'work' | 'mentia';
@@ -137,4 +139,8 @@ export interface Settings {
   voice: VoiceConfig;
   schedule: CheckinSchedule;
   reminders: EmailReminders;
+  /** Which country's numbers and services to show. */
+  region: RegionSetting;
+  /** The plan picked on the pricing screen. A label only: nothing is billed or locked. */
+  plan: PlanId;
 }

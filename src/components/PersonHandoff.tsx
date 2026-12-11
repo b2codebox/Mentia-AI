@@ -1,51 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Clock, HeartHandshake, Lock, Send, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, Check, Clock, HeartHandshake, Lock, MessageCircle, Send, ShieldCheck, UserRound, Video } from 'lucide-react';
 import { useStore } from '../store';
 import { Markdown } from '../lib/markdown';
 import { shareAuthor, shareSummary, shareableMessages, type ShareItem } from '../lib/person';
 import { cx, uid } from '../lib/utils';
+import { LICENCE_NOTES, ROLES, type RoleId } from '../data/support';
+import { FindHelp } from './FindHelp';
 import { Modal } from './Modal';
+import { VideoCallPreview } from './VideoCallPreview';
 
 type Step = 'choose' | 'consent' | 'room';
-
-interface Person {
-  id: string;
-  role: string;
-  detail: string;
-  wait: string;
-}
-
-/**
- * Who a person could reach. No names, no photos, no profiles on purpose: the
- * only thing a young person should have to trust is the role and the training.
- */
-const PEOPLE: Person[] = [
-  {
-    id: 'counsellor',
-    role: 'School counsellor',
-    detail: 'Trained to work with 13–18 year olds.',
-    wait: 'Usually about 5 minutes',
-  },
-  {
-    id: 'volunteer',
-    role: 'Trained volunteer',
-    detail: 'A trained listener, not a clinician.',
-    wait: 'Usually about 20 minutes',
-  },
-];
 
 /**
  * "Talk to a person": the human half of the product.
  *
- * Three steps, none of them skippable: choose a role, tick exactly which
- * messages leave the chat, then a room that says out loud that no counsellor is
- * connected. The room is a prototype, so every surface repeats what is real:
- * nothing is sent, nothing is monitored, nobody is alerted.
+ * Three steps: choose a licensed role, tick exactly which messages leave the
+ * chat, then a room that says out loud that nobody is connected. Someone who
+ * already chose a role on a counsellor card starts at the ticking step; consent
+ * is never skipped. Roles come from `data/support.ts`: no names, no profiles.
+ * The room is a prototype, so every surface repeats what is real: nothing is
+ * sent, nothing is monitored, nobody is alerted.
  */
 export function PersonHandoff() {
-  const { personOpen, closePerson, activeChat } = useStore();
+  const { personOpen, personRole, closePerson, activeChat, region } = useStore();
   const [step, setStep] = useState<Step>('choose');
-  const [who, setWho] = useState<string>(PEOPLE[0].id);
+  const [who, setWho] = useState<RoleId>(ROLES[0].id);
+  const [wantsVideo, setWantsVideo] = useState(false);
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [joined, setJoined] = useState(false);
   const [draft, setDraft] = useState('');
@@ -54,14 +34,18 @@ export function PersonHandoff() {
 
   const items = useMemo(() => shareableMessages(activeChat), [activeChat]);
   const selected = items.filter((i) => chosen[i.id]);
-  const person = PEOPLE.find((p) => p.id === who) ?? PEOPLE[0];
+  const person = ROLES.find((p) => p.id === who) ?? ROLES[0];
+  // Switching to someone who only chats drops the video choice with them.
+  const video = wantsVideo && person.video;
 
   // Every open starts clean: no leftover consent from the last conversation,
   // and nothing pre-ticked. Sharing health data needs an active choice
   // (GDPR Art. 9(2)(a)), and the default has to be the private one (Art. 25).
   useEffect(() => {
     if (!personOpen) return;
-    setStep('choose');
+    setStep(personRole ? 'consent' : 'choose');
+    setWho(personRole ?? ROLES[0].id);
+    setWantsVideo(false);
     setJoined(false);
     setDraft('');
     setSent([]);
@@ -75,7 +59,8 @@ export function PersonHandoff() {
     return () => window.clearTimeout(t);
   }, [personOpen, step]);
 
-  const title = step === 'choose' ? 'Talk to a person' : step === 'consent' ? 'What they will see' : 'The room';
+  const title =
+    step === 'choose' ? 'Talk to a person' : step === 'consent' ? 'What they will see' : video ? 'Video call' : 'The room';
 
   const send = () => {
     const t = draft.trim();
@@ -90,33 +75,46 @@ export function PersonHandoff() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [sent.length, joined]);
 
+  const shared = (
+    <details className="rounded-xl border border-line px-3 py-2">
+      <summary className="cursor-pointer text-[14px] font-medium">
+        Shared with them ({selected.length})
+        {selected.length === 0 && <span className="ml-1 font-normal text-muted">— nothing</span>}
+      </summary>
+      {selected.length === 0 ? (
+        <p className="mt-2 text-[14px] text-muted">You chose to share no messages. They know nothing about the chat.</p>
+      ) : (
+        <ul className="mt-2 space-y-2">
+          {selected.map((i: ShareItem) => (
+            <li key={i.id} className="rounded-lg bg-canvas px-2.5 py-2 text-[14px] leading-6">
+              <span className="block text-[13px] text-muted">{shareAuthor(i.role)}</span>
+              <div className="break-words">
+                {i.role === 'assistant' ? <Markdown source={i.content} /> : i.content}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+
   return (
     <Modal open={personOpen} onClose={closePerson} title={title} className="sm:max-w-xl">
       {step === 'choose' && (
         <div className="flex max-h-[calc(92dvh-4rem)] flex-col">
           <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-            <p className="text-[16px] leading-7 text-muted">
-              A short conversation with a trained person. You decide what they can see before you go in.
-            </p>
+            <PrototypeNote />
 
-            <p className="mt-4 flex items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2.5 text-[15px] leading-6 text-muted">
-              <ShieldCheck size={18} className="mt-[3px] shrink-0 text-chart-green" aria-hidden />
-              <span>
-                <strong className="font-medium text-ink">Prototype.</strong> No real counsellor is connected. This is not
-                monitored, and nobody is alerted when you write here.
-              </span>
-            </p>
-
-            <fieldset className="mt-5">
-              <legend className="text-[16px] font-medium">Who you would talk to</legend>
-              <div className="mt-2 space-y-2">
-                {PEOPLE.map((p) => {
+            <fieldset className="mt-3">
+              <legend className="sr-only">Who you would talk to</legend>
+              <div className="space-y-2">
+                {ROLES.map((p) => {
                   const active = p.id === who;
                   return (
                     <label
                       key={p.id}
                       className={cx(
-                        'flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition-colors',
+                        'flex cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors',
                         active ? 'border-brand bg-brand/5' : 'border-line hover:bg-hover',
                       )}
                     >
@@ -124,41 +122,34 @@ export function PersonHandoff() {
                         type="radio"
                         name="person"
                         value={p.id}
+                        data-demo={`role-${p.id}`}
                         checked={active}
                         onChange={() => setWho(p.id)}
-                        className="mt-1 h-4 w-4 shrink-0 accent-[rgb(var(--brand))]"
+                        className="h-4 w-4 shrink-0 accent-[rgb(var(--brand))]"
                       />
                       <span className="min-w-0">
                         <span className="block text-[16px] font-medium">{p.role}</span>
-                        <span className="block text-[15px] leading-6 text-muted">{p.detail}</span>
-                        <span className="mt-1 inline-flex items-center gap-1.5 text-[14px] text-muted">
-                          <Clock size={14} aria-hidden /> {p.wait}
+                        <span className="flex items-center gap-1.5 text-[14px] text-brand-ink">
+                          <ShieldCheck size={14} className="shrink-0" aria-hidden /> {p.licence}
                         </span>
+                      </span>
+                      <span className={cx('ml-auto flex shrink-0 items-center gap-1 text-[13px] text-muted', !p.video && 'opacity-70')}>
+                        {p.video ? <Video size={15} aria-hidden /> : <Lock size={14} aria-hidden />} Video
+                        {!p.video && <span className="sr-only">calls locked</span>}
                       </span>
                     </label>
                   );
                 })}
               </div>
             </fieldset>
+            {region !== 'OTHER' && <p className="mt-2 text-[14px] leading-5 text-muted">{LICENCE_NOTES[region]}</p>}
 
-            <div className="mt-5 rounded-2xl border border-line p-3.5">
-              <h3 className="text-[15px] font-medium">How it works</h3>
-              <ol className="mt-2 space-y-2 text-[15px] leading-6 text-muted">
-                <li className="flex gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-canvas text-[13px] font-semibold text-ink">1</span>
-                  You tick the messages they can see. Nothing else is shared.
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-canvas text-[13px] font-semibold text-ink">2</span>
-                  They join the room and read only what you ticked.
-                </li>
-                <li className="flex gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-canvas text-[13px] font-semibold text-ink">3</span>
-                  When the room closes, the share is gone. No name, no email, no history.
-                </li>
-              </ol>
-            </div>
-
+            <details className="mt-3 rounded-2xl border border-line px-3 py-2.5">
+              <summary className="cursor-pointer text-[15px] font-medium">Or find a real service near you</summary>
+              <div className="mt-3">
+                <FindHelp />
+              </div>
+            </details>
           </div>
           <div className="shrink-0 border-t border-line px-5 py-3">
             <div className="flex justify-end">
@@ -173,10 +164,47 @@ export function PersonHandoff() {
       {step === 'consent' && (
         <div className="flex max-h-[calc(92dvh-4rem)] flex-col">
           <div className="shrink-0 px-5">
-            <p className="text-[16px] leading-7 text-muted">
-              These are the messages {person.role === 'School counsellor' ? 'the counsellor' : 'the volunteer'} would read.
-              Your name and email are never included.
+            <PrototypeNote />
+            <p className="mt-3 text-[16px] leading-6 text-muted">
+              Tick what {person.short} can read. Your name and email are never included.
             </p>
+
+            <div
+              className={cx(
+                'mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border py-2 pl-3 pr-2',
+                person.video ? 'border-brand/40 bg-brand/5' : 'border-line',
+              )}
+            >
+              <p className="flex items-center gap-2 text-[15px] font-medium">
+                {person.video ? (
+                  <Video size={17} className="shrink-0 text-brand-ink" aria-hidden />
+                ) : (
+                  <Lock size={16} className="shrink-0 text-muted" aria-hidden />
+                )}
+                {person.video ? 'Video call available' : 'Video call locked'}
+              </p>
+              <div role="group" aria-label="How to talk" className="inline-flex gap-1 rounded-full bg-track p-1">
+                {[
+                  { on: false, label: 'Chat', icon: MessageCircle },
+                  { on: true, label: 'Video', icon: person.video ? Video : Lock },
+                ].map(({ on, label, icon: Icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={on && !person.video}
+                    aria-pressed={video === on}
+                    onClick={() => setWantsVideo(on)}
+                    className={cx(
+                      'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[14px] font-medium disabled:cursor-not-allowed disabled:opacity-60',
+                      video === on ? 'bg-surface shadow-sm' : 'text-muted enabled:hover:text-ink',
+                    )}
+                  >
+                    <Icon size={15} aria-hidden /> {label}
+                  </button>
+                ))}
+              </div>
+              {!person.video && <p className="w-full text-[13px] text-muted">The {person.role.toLowerCase()} offers chat only.</p>}
+            </div>
 
             {items.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -246,10 +274,16 @@ export function PersonHandoff() {
                 className="inline-flex items-center gap-1.5 text-[15px] text-muted hover:text-ink"
                 onClick={() => setStep('choose')}
               >
-                <ArrowLeft size={16} aria-hidden /> Back
+                <ArrowLeft size={16} aria-hidden /> Change person
               </button>
               <button type="button" className="primary-btn" data-demo="person-start" onClick={() => setStep('room')}>
-                {selected.length === 0 ? 'Ask for a person' : `Start · share ${selected.length}`}
+                {video
+                  ? selected.length === 0
+                    ? 'Start video call'
+                    : `Start video · share ${selected.length}`
+                  : selected.length === 0
+                    ? 'Ask for a person'
+                    : `Start · share ${selected.length}`}
               </button>
             </div>
             <p className="mt-2 flex items-start gap-2 text-[14px] leading-5 text-muted">
@@ -262,7 +296,13 @@ export function PersonHandoff() {
         </div>
       )}
 
-      {step === 'room' && (
+      {step === 'room' && video && (
+        <VideoCallPreview person={person} joined={joined} onLeave={closePerson}>
+          <div className="mt-3">{shared}</div>
+        </VideoCallPreview>
+      )}
+
+      {step === 'room' && !video && (
         <div className="flex h-[min(78dvh,620px)] flex-col">
           <div className="shrink-0 border-b border-line px-5 pb-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -273,49 +313,44 @@ export function PersonHandoff() {
                 {joined ? 'Someone is here (simulated)' : 'Waiting for someone…'}
               </span>
             </div>
-            <p className="mt-2 flex items-center gap-2 text-[15px]">
-              <UserRound size={16} className="shrink-0 text-muted" aria-hidden />
-              <span className="font-medium">{person.role}</span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-[15px]">
+                <UserRound size={16} className="shrink-0 text-muted" aria-hidden />
+                <span className="font-medium">{person.role}</span>
+              </p>
+              <button
+                type="button"
+                disabled={!person.video}
+                title={person.video ? undefined : `The ${person.role.toLowerCase()} offers chat only`}
+                className="pill-btn px-3 py-1.5 text-[14px] disabled:cursor-not-allowed disabled:opacity-60"
+                onClick={() => setWantsVideo(true)}
+              >
+                {person.video ? <Video size={16} aria-hidden /> : <Lock size={15} aria-hidden />} Video call
+                {!person.video && <span className="sr-only">(locked)</span>}
+              </button>
+            </div>
+            <p className="mt-0.5 pl-6 text-[14px] text-muted">
+              {person.licence} · {person.detail}
             </p>
-            <p className="mt-0.5 pl-6 text-[14px] text-muted">{person.detail}</p>
           </div>
 
           <div ref={roomScroll} className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             <p className="flex items-start gap-2.5 rounded-xl border border-line bg-canvas px-3 py-2.5 text-[14px] leading-6 text-muted">
               <ShieldCheck size={17} className="mt-[3px] shrink-0 text-chart-green" aria-hidden />
               <span>
-                No counsellor is connected. This room is not monitored, and nobody is alerted when you write here. Nothing
+                Nobody is connected. This room is not monitored, and nobody is alerted when you write here. Nothing
                 you type is sent.
               </span>
             </p>
 
-            <details className="rounded-xl border border-line px-3 py-2">
-              <summary className="cursor-pointer text-[14px] font-medium">
-                Shared with them ({selected.length})
-                {selected.length === 0 && <span className="ml-1 font-normal text-muted">— nothing</span>}
-              </summary>
-              {selected.length === 0 ? (
-                <p className="mt-2 text-[14px] text-muted">You chose to share no messages. They know nothing about the chat.</p>
-              ) : (
-                <ul className="mt-2 space-y-2">
-                  {selected.map((i: ShareItem) => (
-                    <li key={i.id} className="rounded-lg bg-canvas px-2.5 py-2 text-[14px] leading-6">
-                      <span className="block text-[13px] text-muted">{shareAuthor(i.role)}</span>
-                      <div className="break-words">
-                        {i.role === 'assistant' ? <Markdown source={i.content} /> : i.content}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </details>
+            {shared}
 
             <div aria-live="polite">
               {joined ? (
                 <div className="rounded-2xl rounded-tl-md border border-line bg-canvas px-3.5 py-3">
                   <p className="text-[13px] text-muted">Example message · not from a real person</p>
                   <p className="mt-1 text-[16px] leading-7">
-                    Hi, I&apos;m the counsellor. I can see the messages you chose to share. Thank you for trusting me with
+                    Hi, I&apos;m {person.short}. I can see the messages you chose to share. Thank you for trusting me with
                     them. What would be most useful to talk about first?
                   </p>
                 </div>
@@ -376,6 +411,17 @@ export function PersonHandoff() {
   );
 }
 
+function PrototypeNote() {
+  return (
+    <p className="flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 text-[14px] leading-5 text-muted">
+      <ShieldCheck size={16} className="shrink-0 text-chart-green" aria-hidden />
+      <span>
+        <strong className="font-medium text-ink">Prototype:</strong> nobody is connected, monitoring or alerted.
+      </span>
+    </p>
+  );
+}
+
 /**
  * The standing entry point on the Mentia screen. Quiet, but always visible:
  * one line with what the person gets and who they would be talking to.
@@ -390,10 +436,10 @@ export function PersonEntry() {
         </span>
         <p className="min-w-0 text-[14px] leading-tight sm:text-[15px]">
           <span className="font-medium">Would you rather talk to a person?</span>{' '}
-          <span className="text-muted">Trained. No name needed.</span>
+          <span className="text-muted">Licensed. No name needed.</span>
         </p>
       </div>
-      <button type="button" data-demo="person" className="pill-btn shrink-0 px-3 py-1.5 text-[14px] sm:text-[15px]" onClick={openPerson}>
+      <button type="button" data-demo="person" className="pill-btn shrink-0 px-3 py-1.5 text-[14px] sm:text-[15px]" onClick={() => openPerson()}>
         <HeartHandshake size={15} aria-hidden /> Talk to a person
       </button>
     </div>

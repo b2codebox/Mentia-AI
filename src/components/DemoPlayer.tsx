@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { personaById, type DemoStep } from '../data/personas';
 import { useStore } from '../store';
+import { cx } from '../lib/utils';
 
 /** Thrown inside the script when the demo is stopped or replaced. */
 const CANCELLED = Symbol('cancelled');
@@ -39,6 +40,7 @@ export function DemoPlayer() {
 
   const [cursor, setCursor] = useState<Cursor | null>(null);
   const [note, setNote] = useState('');
+  const [flagged, setFlagged] = useState(false);
   const [paused, setPaused] = useState(false);
   const [fast, setFast] = useState(false);
   const pace = useRef({ paused, fast });
@@ -58,6 +60,7 @@ export function DemoPlayer() {
     let cancelled = false;
     let typing = false;
     setNote('');
+    setFlagged(false);
     setPaused(false);
     pace.current = { ...pace.current, paused: false };
     setCursor({ ...current.from, down: false });
@@ -127,9 +130,22 @@ export function DemoPlayer() {
           await tap(step.target);
           await sleep(step.hold ?? 600);
           break;
+        case 'to-mentia': {
+          setFlagged(true);
+          // Long enough to read why, and to spot the offer under the reply.
+          await sleep(3500);
+          await tap('to-mentia');
+          setFlagged(false);
+          setNote('Now in Mentia AI. The conversation came along, and nothing is sent until Send is pressed');
+          await sleep(3000);
+          await tap('send');
+          break;
+        }
         case 'handover': {
           await tap('person');
-          await sleep(1800);
+          await sleep(1500);
+          await tap(`role-${step.role}`);
+          await sleep(1500);
           await tap('person-next');
           await sleep(1800);
           const own = visible('[data-demo="share-own"]');
@@ -171,9 +187,19 @@ export function DemoPlayer() {
     <>
       <section
         aria-label="Demo playback"
-        className="mx-3 mb-1 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-line bg-surface px-3 py-2 md:mx-4 md:mt-1"
+        className={cx(
+          'mx-3 mb-1 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border px-3 py-2 transition-colors md:mx-4 md:mt-1',
+          flagged ? 'border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950' : 'border-line bg-surface',
+        )}
       >
-        <span className="rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-white">Demo</span>
+        <span
+          className={cx(
+            'rounded-full px-2.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-white',
+            flagged ? 'bg-amber-700' : 'bg-brand',
+          )}
+        >
+          {flagged ? 'Flagged' : 'Demo'}
+        </span>
         <p className="min-w-0 flex-1 basis-[200px] text-[14px] leading-5">
           <span className="font-medium">
             {persona.name}, {persona.age} · {persona.group}

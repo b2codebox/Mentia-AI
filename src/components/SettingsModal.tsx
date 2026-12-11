@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { AudioLines, Database, Moon, Presentation, PlugZap, Settings as Cog, SlidersHorizontal, Sun, Trash2 } from 'lucide-react';
-import { ACCOUNT } from '../config';
+import { ACCOUNT, planName } from '../config';
 import { useStore, type SettingsTab } from '../store';
 import { AI_PRESETS, aiReady, streamChat } from '../lib/qwen';
 import { voiceReady } from '../lib/elevenlabs';
 import { cx } from '../lib/utils';
 import { Modal } from './Modal';
 import { VoicePanel } from './VoiceSettings';
+import { RegionSelect } from './FindHelp';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Cog }> = [
   { id: 'general', label: 'General', icon: Cog },
@@ -313,13 +314,13 @@ function DataPanel() {
       name: 'Temporary',
       on: temporary,
       body: 'Not stored at all: no history, not in Recent chats, gone when the tab closes.',
-      note: (live ? 'Your messages still go to the model you configured.' : voiceNote ? 'Typed messages stay on this device.' : 'Nothing leaves this device.') + voiceNote,
+      note: (live ? 'Your messages still go to the model you configured.' : voiceNote ? 'Typed messages stay on this device.' : 'No chat text leaves this device.') + voiceNote,
     },
     {
       name: 'On this device',
       on: !temporary,
       body: 'Chats and check-ins stay in this browser. Newest 50 chats, 30 days, then dropped.',
-      note: (live ? 'Each message is also sent to the model you configured.' : voiceNote ? 'Typed messages are not sent to a server.' : 'Nothing is sent to a server.') + voiceNote,
+      note: (live ? 'Each message is also sent to the model you configured.' : voiceNote ? 'Typed messages are not sent to a server.' : 'No chat text is sent to a server.') + voiceNote,
     },
     {
       name: 'Hosted account',
@@ -428,8 +429,9 @@ function DataPanel() {
             ? 'Chats, check-ins and settings live in this browser only. Because the live model is on, the messages you send also go to the endpoint you configured, under its own retention terms.'
             : voiceNote
               ? 'Chats, check-ins and settings are saved in this browser only (localStorage). Typed messages are not sent to a server.'
-              : 'Chats, check-ins and settings live in this browser only (localStorage). Nothing is sent to a server, and no account exists to tie them to.') +
-          voiceNote
+              : 'Chats, check-ins and settings live in this browser only (localStorage). None of it is sent to a server, and no account exists to tie it to.') +
+          voiceNote +
+          (settings.region === 'auto' ? ' To find your region, your IP address is sent to api.country.is. Pick a region under General to stop this.' : '')
         }
       >
         <span />
@@ -439,7 +441,7 @@ function DataPanel() {
 }
 
 export function SettingsModal() {
-  const { settingsTab, openSettings, settings, updateSettings, setDemoOpen } = useStore();
+  const { settingsTab, openSettings, settings, updateSettings, setDemoOpen, setPlansOpen } = useStore();
   const tab = settingsTab ?? 'general';
   const close = () => openSettings(null);
 
@@ -495,8 +497,23 @@ export function SettingsModal() {
                   ))}
                 </select>
               </Row>
-              <Row label="Signed in as" hint={`${ACCOUNT.email} · ${ACCOUNT.plan} plan`}>
+              <Row label="Region" hint="Sets the help numbers and services you see. Automatic sends your IP address to api.country.is.">
+                <RegionSelect />
+              </Row>
+              <Row label="Signed in as" hint={ACCOUNT.email}>
                 <span className="text-[16px] font-medium">{ACCOUNT.name}</span>
+              </Row>
+              <Row label="Plan" hint={`You are on ${planName(settings.plan)}.`}>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={() => {
+                    close();
+                    setPlansOpen(true);
+                  }}
+                >
+                  See plans
+                </button>
               </Row>
               <Row label="Demo guide" hint="5 suggested steps for presenting Mentia AI. Shortcut: ?">
                 <button

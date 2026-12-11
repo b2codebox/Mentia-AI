@@ -222,6 +222,7 @@ export function Message({ message, streaming, showSafety, showEmotion, userPromp
           {handoff && (
             <button
               type="button"
+              data-demo="to-mentia"
               onClick={() => {
                 const opener = handoffOpener(userPrompt, offMode?.family ?? 'reflective');
                 handoffToMentia({
