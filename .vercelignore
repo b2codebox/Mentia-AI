@@ -1,0 +1,9 @@
+# Never upload local secrets: Vite would bake VITE_* keys into the public bundle.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+test-results
+vercel-app-qr.png
+*.tsbuildinfo
